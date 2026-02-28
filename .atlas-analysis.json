@@ -1,0 +1,192 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "RISC Zero",
+  "projectDescription": "Zero-knowledge verifiable general computing platform based on zk-STARKs and the RISC-V microarchitecture",
+  "theme": "aspen",
+  "primaryColor": "#4F46E5",
+  "lightColor": "#818CF8",
+  "darkColor": "#3730A3",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/zkvm-overview",
+              "concepts/architecture",
+              "concepts/guest-and-host",
+              "concepts/receipts-and-verification",
+              "concepts/security-model"
+            ]
+          },
+          {
+            "group": "zkVM Development",
+            "pages": [
+              "zkvm/guest-code",
+              "zkvm/host-code",
+              "zkvm/building-methods",
+              "zkvm/io-and-commits",
+              "zkvm/debugging"
+            ]
+          },
+          {
+            "group": "Proving",
+            "pages": [
+              "proving/local-proving",
+              "proving/remote-proving",
+              "proving/bonsai-sdk",
+              "proving/proof-composition",
+              "proving/groth16"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "advanced/optimization",
+              "advanced/profiling",
+              "advanced/precompiles",
+              "advanced/gpu-acceleration",
+              "advanced/recursion"
+            ]
+          },
+          {
+            "group": "Blockchain Integration",
+            "pages": [
+              "blockchain/overview",
+              "blockchain/ethereum",
+              "blockchain/contract-verification"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core Crates",
+            "pages": [
+              "api/risc0-zkvm",
+              "api/risc0-build",
+              "api/risc0-zkvm-platform"
+            ]
+          },
+          {
+            "group": "Proving & Verification",
+            "pages": [
+              "api/risc0-zkp",
+              "api/risc0-groth16",
+              "api/bonsai-sdk"
+            ]
+          },
+          {
+            "group": "Circuits",
+            "pages": [
+              "api/risc0-circuit-rv32im",
+              "api/risc0-circuit-recursion",
+              "api/risc0-circuit-keccak"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "api/risc0-binfmt",
+              "api/risc0-core",
+              "api/cargo-risczero"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Examples",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "examples/hello-world",
+              "examples/composition"
+            ]
+          },
+          {
+            "group": "Cryptography",
+            "pages": [
+              "examples/digital-signature",
+              "examples/password-checker",
+              "examples/jwt-validator"
+            ]
+          },
+          {
+            "group": "Blockchain",
+            "pages": [
+              "examples/bn254",
+              "examples/bls12-381",
+              "examples/groth16-verifier"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "examples/chess",
+              "examples/bevy",
+              "examples/c-guest"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Resources",
+        "groups": [
+          {
+            "group": "Additional Resources",
+            "pages": [
+              "resources/benchmarks",
+              "resources/faq",
+              "resources/troubleshooting",
+              "resources/migration-guide",
+              "resources/contributing"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Zero-knowledge virtual machine based on RISC-V architecture",
+    "Support for Rust, C, and C++ guest programs",
+    "GPU acceleration with CUDA and Metal",
+    "Remote proving via Bonsai cloud service",
+    "Recursive proof composition",
+    "Groth16 SNARK generation for on-chain verification",
+    "Blockchain integration with Ethereum and other chains",
+    "Extensive precompile library for cryptographic operations",
+    "Developer tools including cargo-risczero CLI",
+    "Comprehensive debugging and profiling capabilities"
+  ],
+  "publicApiSurface": [
+    "risc0_zkvm::ExecutorEnv - Configure guest execution environment",
+    "risc0_zkvm::Executor - Execute guest programs",
+    "risc0_zkvm::Prover - Generate zero-knowledge proofs",
+    "risc0_zkvm::Receipt - Proof receipt with journal",
+    "risc0_zkvm::Receipt::verify - Verify proof receipts",
+    "risc0_zkvm::guest::env - Guest environment API",
+    "risc0_zkvm::guest::env::read - Read inputs in guest",
+    "risc0_zkvm::guest::env::commit - Write to journal",
+    "risc0_build::embed_methods - Embed compiled guest methods",
+    "risc0_build::GuestOptions - Configure guest compilation",
+    "bonsai_sdk::Client - Bonsai remote proving client",
+    "bonsai_sdk::SessionId - Track proving sessions",
+    "cargo risczero new - Create new zkVM project",
+    "cargo risczero build - Build guest programs",
+    "cargo risczero verify - Verify receipts",
+    "risc0_groth16::to_groth16 - Convert to Groth16 proof"
+  ]
+}
