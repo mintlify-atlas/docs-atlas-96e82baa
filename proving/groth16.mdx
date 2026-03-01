@@ -1,0 +1,343 @@
+---
+title: Groth16 SNARK Generation
+description: Convert RISC Zero STARK proofs to Groth16 SNARKs for efficient on-chain verification on Ethereum and other blockchains
+---
+
+RISC Zero can convert STARK proofs to Groth16 SNARKs, enabling efficient verification on blockchains like Ethereum. Groth16 proofs are constant-size (around 200-300 bytes) and can be verified in a single smart contract transaction.
+
+## Overview
+
+The STARK-to-SNARK conversion process (also called "shrink wrapping") transforms a RISC Zero STARK proof into a Groth16 proof:
+
+- **Input**: SuccinctReceipt (STARK proof, ~200kB)
+- **Output**: Groth16Receipt (SNARK proof, ~300 bytes)
+- **Verification**: On-chain using the [RISC Zero Verifier Contract](https://docs.rs/risc0-groth16/latest/risc0_groth16/)
+
+<Warning>
+**Platform Requirements**: Groth16 proving currently **only works on x86 architecture**. Apple Silicon (M-series) is not supported, even via Docker. See [#1520](https://github.com/risc0/risc0/issues/1520) and [#1749](https://github.com/risc0/risc0/issues/1749).
+</Warning>
+
+## Generating Groth16 Proofs
+
+### Using ProverOpts (Recommended)
+
+The simplest way to generate a Groth16 proof:
+
+```rust
+use risc0_zkvm::{default_prover, ExecutorEnv, ProverOpts};
+use methods::{METHOD_ELF, METHOD_ID};
+
+fn main() {
+    // Build execution environment
+    let env = ExecutorEnv::builder()
+        .write(&input_data).unwrap()
+        .build().unwrap();
+    
+    // Generate Groth16 proof directly
+    let opts = ProverOpts::groth16();
+    let receipt = default_prover()
+        .prove_with_opts(env, METHOD_ELF, &opts)
+        .unwrap()
+        .receipt;
+    
+    // Verify the Groth16 receipt
+    receipt.verify(METHOD_ID).unwrap();
+    
+    // Receipt is now ready for on-chain verification
+    println!("Groth16 proof generated successfully!");
+}
+```
+
+### Using Bonsai SDK
+
+Generate Groth16 proofs remotely via Bonsai:
+
+```rust
+use std::time::Duration;
+use bonsai_sdk::blocking::Client;
+use risc0_zkvm::{compute_image_id, Receipt};
+
+fn prove_groth16_on_bonsai(input_data: Vec<u8>) -> Result<Receipt> {
+    let client = Client::from_env(risc0_zkvm::VERSION)?;
+    
+    // Upload image and input (same as regular proving)
+    let image_id = hex::encode(compute_image_id(METHOD_ELF)?);
+    client.upload_img(&image_id, METHOD_ELF.to_vec())?;
+    let input_id = client.upload_input(input_data)?;
+    
+    // Create proving session
+    let session = client.create_session(
+        image_id,
+        input_id,
+        vec![],  // assumptions
+        false    // execute_only
+    )?;
+    
+    // Wait for STARK proof to complete
+    let stark_session_id = loop {
+        let status = session.status(&client)?;
+        match status.status.as_str() {
+            "SUCCEEDED" => break session.uuid.clone(),
+            "RUNNING" => {
+                std::thread::sleep(Duration::from_secs(15));
+                continue;
+            }
+            _ => panic!("Session failed: {:?}", status.error_msg),
+        }
+    };
+    
+    // Convert STARK to SNARK (Groth16)
+    let snark_session = client.create_snark(stark_session_id)?;
+    
+    // Wait for Groth16 proof
+    loop {
+        let status = snark_session.status(&client)?;
+        match status.status.as_str() {
+            "SUCCEEDED" => {
+                let snark_url = status.output.unwrap();
+                let snark_buf = client.download(&snark_url)?;
+                let receipt: Receipt = bincode::deserialize(&snark_buf)?;
+                return Ok(receipt);
+            }
+            "RUNNING" => {
+                eprintln!("SNARK proving in progress...");
+                std::thread::sleep(Duration::from_secs(15));
+            }
+            _ => panic!("SNARK failed: {:?}", status.error_msg),
+        }
+    }
+}
+```
+
+See [Bonsai SDK](/proving/bonsai-sdk) for more details on remote proving.
+
+## Proving Pipeline
+
+The complete proving pipeline for generating a Groth16 proof:
+
+<Steps>
+
+### Execute the Program
+
+Run the zkVM to generate execution segments:
+
+```rust
+let session = ExecutorImpl::from_elf(env, elf)?.run()?;
+```
+
+### Prove Segments
+
+Generate STARK proofs for each execution segment:
+
+```rust
+for segment in session.segments() {
+    let segment_receipt = prove_segment(&segment)?;
+    segments.push(segment_receipt);
+}
+```
+
+### Lift to Recursion Circuit
+
+Convert each segment proof to use the recursion circuit:
+
+```rust
+let succinct_receipt = lift(segment_receipt)?;
+```
+
+### Join Segments
+
+Recursively join all segment proofs into a single proof:
+
+```rust
+let mut current = succinct_receipt_1;
+for receipt in remaining_receipts {
+    current = join(current, receipt)?;
+}
+```
+
+### Identity P254
+
+Prepare the proof for Groth16 conversion:
+
+```rust
+let identity_receipt = identity_p254(final_succinct_receipt)?;
+```
+
+### Compress to Groth16
+
+Generate the final Groth16 SNARK:
+
+```rust
+let groth16_receipt = compress(identity_receipt)?;
+```
+
+</Steps>
+
+When using `ProverOpts::groth16()`, all these steps are handled automatically.
+
+## Receipt Types Comparison
+
+| Property | Composite | Succinct | Groth16 |
+|----------|-----------|----------|----------|
+| **Size** | Linear (~100kB-MB) | Constant (~200kB) | Constant (~300 bytes) |
+| **Generation Time** | Fast | Medium | Slow |
+| **Verification Time** | Linear | Constant (off-chain) | Constant (on-chain) |
+| **Blockchain Ready** | No | No | Yes |
+| **Supports Composition** | Yes | Yes | Yes |
+| **Use Case** | Development | Off-chain verification | On-chain verification |
+
+## Low-Level API
+
+For advanced use cases, you can use the low-level `risc0-groth16` crate:
+
+### Shrink Wrap Function
+
+```rust
+use risc0_groth16::prove::shrink_wrap;
+
+// Convert an identity_p254 seal to Groth16
+let identity_p254_seal_bytes = /* ... */;
+let groth16_seal = shrink_wrap(identity_p254_seal_bytes)?;
+```
+
+### Verification
+
+```rust
+use risc0_groth16::{Verifier, ProofJson, PublicInputsJson, VerifyingKeyJson};
+
+// Load verification data
+let verifying_key: VerifyingKeyJson = serde_json::from_str(vk_json)?;
+let proof: ProofJson = serde_json::from_str(proof_json)?;
+let public_inputs = PublicInputsJson {
+    values: serde_json::from_str(inputs_json)?,
+};
+
+// Verify the Groth16 proof
+let verifier = Verifier::from_json(proof, public_inputs, verifying_key)?;
+verifier.verify()?;
+```
+
+## Docker vs CUDA
+
+The Groth16 prover can use either Docker or CUDA:
+
+<CodeGroup>
+
+```bash Docker (Default)
+# Uses Docker for Groth16 proving
+cargo run --release
+```
+
+```bash CUDA (GPU)
+# Uses NVIDIA GPU for faster Groth16 proving
+cargo run --release --features cuda
+```
+
+</CodeGroup>
+
+<Note>
+CUDA-based Groth16 proving requires:
+- NVIDIA GPU with CUDA support
+- CUDA toolkit installed
+- `cuda` feature flag enabled
+</Note>
+
+## On-Chain Verification
+
+Once you have a Groth16 receipt, you can verify it on Ethereum:
+
+```solidity
+// Solidity contract using RiscZeroVerifier
+import {IRiscZeroVerifier} from "risc0/IRiscZeroVerifier.sol";
+
+contract MyContract {
+    IRiscZeroVerifier public verifier;
+    bytes32 public imageId;
+    
+    function verifyProof(
+        bytes calldata seal,
+        bytes32 journalHash
+    ) public view returns (bool) {
+        // Verify the Groth16 proof on-chain
+        verifier.verify(seal, imageId, journalHash);
+        return true;
+    }
+}
+```
+
+See the [RISC Zero Verifier Contract documentation](https://docs.rs/risc0-groth16/latest/risc0_groth16/) for integration details.
+
+## Performance Considerations
+
+### Proving Time
+
+- **Composite → Succinct**: Depends on execution length (recursion overhead)
+- **Succinct → Groth16**: Fixed time (~5-10 minutes on GPU, longer on CPU)
+
+### When to Use Groth16
+
+✅ **Use Groth16 when:**
+- Verifying proofs on Ethereum or other EVM chains
+- Minimizing verification cost is critical
+- Proof size must be minimized (e.g., for storage)
+
+❌ **Avoid Groth16 when:**
+- Only verifying off-chain (use Succinct instead)
+- Proving time is critical (use Composite for development)
+- Running on non-x86 architecture
+
+## Troubleshooting
+
+### Docker Issues
+
+```bash
+# Ensure Docker is running
+sudo systemctl start docker
+
+# Verify Docker installation
+docker --version
+```
+
+### CUDA Issues
+
+```bash
+# Check CUDA installation
+nvcc --version
+
+# Verify GPU is detected
+nvidia-smi
+```
+
+### Platform Compatibility
+
+<Warning>
+If you encounter "platform not supported" errors on Apple Silicon, you must use an x86 machine for Groth16 proving. Consider using [Bonsai remote proving](/proving/remote-proving) instead.
+</Warning>
+
+## Examples
+
+<CardGroup cols={2}>
+  <Card title="Groth16 Proof Directory" icon="github" href="https://github.com/risc0/risc0/tree/main/groth16_proof">
+    Installation and setup instructions
+  </Card>
+  <Card title="Blockchain Integration" icon="ethereum" href="/api/blockchain-integration">
+    Deploy and verify on Ethereum
+  </Card>
+  <Card title="risc0-groth16 Crate" icon="rust" href="https://docs.rs/risc0-groth16/latest/risc0_groth16/">
+    Low-level Groth16 API documentation
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Bonsai SDK" icon="cloud" href="/proving/bonsai-sdk">
+    Generate Groth16 proofs remotely
+  </Card>
+  <Card title="Proof Composition" icon="layer-group" href="/proving/proof-composition">
+    Compose multiple proofs efficiently
+  </Card>
+  <Card title="Local Proving" icon="computer" href="/proving/local-proving">
+    Set up local proving infrastructure
+  </Card>
+</CardGroup>

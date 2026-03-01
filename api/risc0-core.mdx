@@ -1,0 +1,444 @@
+---
+title: risc0-core
+description: Core types and field arithmetic for RISC Zero
+---
+
+# risc0-core
+
+The `risc0-core` crate provides fundamental components shared across RISC Zero crates, most notably finite field implementations and field arithmetic.
+
+## Installation
+
+```toml
+[dependencies]
+risc0-core = "1.3.0"
+```
+
+## Overview
+
+This is a foundational crate containing:
+
+- Finite field implementations (Baby Bear, Goldilocks)
+- Field element types and traits
+- Random number generation for fields
+- Performance profiling utilities
+
+<Note>
+  This is a low-level crate. Most users should use higher-level crates like `risc0-zkvm`.
+</Note>
+
+## Feature Flags
+
+<ParamField path="std" type="feature">
+  Enables standard library support.
+</ParamField>
+
+<ParamField path="perf" type="feature">
+  Enables performance profiling with NVTX and Puffin.
+</ParamField>
+
+## Field Module
+
+<ResponseField name="field" type="module">
+  Finite field implementations and traits.
+
+  ```rust
+  pub mod field {
+      pub mod baby_bear;
+      pub mod goldilocks;
+  }
+  ```
+</ResponseField>
+
+## Field Traits
+
+### Elem
+
+<ResponseField name="Elem" type="trait">
+  Base trait for field elements.
+
+  ```rust
+  pub trait Elem:
+      Copy
+      + Clone
+      + Default
+      + PartialEq
+      + Eq
+      + Add<Output = Self>
+      + Sub<Output = Self>
+      + Mul<Output = Self>
+      + AddAssign
+      + SubAssign
+      + MulAssign
+  {
+      const ZERO: Self;
+      const ONE: Self;
+      const INVALID: Self;
+      
+      fn random(rng: &mut impl RngCore) -> Self;
+      fn inv(&self) -> Self;
+      fn pow(&self, exp: usize) -> Self;
+  }
+  ```
+</ResponseField>
+
+### ExtElem
+
+<ResponseField name="ExtElem" type="trait">
+  Extension field element trait.
+
+  ```rust
+  pub trait ExtElem:
+      Elem
+  {
+      const EXT_SIZE: usize;
+      type SubElem: Elem;
+      
+      fn from_subelems(elems: impl IntoIterator<Item = Self::SubElem>) 
+          -> Self;
+      fn subelems(&self) -> &[Self::SubElem];
+  }
+  ```
+</ResponseField>
+
+## Baby Bear Field
+
+<ResponseField name="baby_bear" type="module">
+  Baby Bear prime field implementation.
+
+  ```rust
+  pub mod baby_bear {
+      pub type BabyBearElem;
+      pub type BabyBearExtElem;
+  }
+  ```
+
+  **Prime:** p = 2^31 - 2^27 + 1 = 2,013,265,921
+  
+  **Properties:**
+  - 31-bit prime field
+  - Efficient modular arithmetic
+  - 4-element extension field
+  - Optimized for modern CPUs
+</ResponseField>
+
+### BabyBearElem
+
+<ResponseField name="BabyBearElem" type="struct">
+  Baby Bear field element.
+
+  ```rust
+  pub struct BabyBearElem(u32);
+  
+  impl BabyBearElem {
+      pub const fn new(val: u32) -> Self;
+      pub fn as_u32(&self) -> u32;
+      pub fn from_u32(val: u32) -> Self;
+  }
+  ```
+
+  **Example:**
+  ```rust
+  use risc0_core::field::baby_bear::BabyBearElem;
+  
+  let a = BabyBearElem::new(42);
+  let b = BabyBearElem::new(17);
+  let c = a + b;
+  
+  assert_eq!(c.as_u32(), 59);
+  ```
+</ResponseField>
+
+### BabyBearExtElem
+
+<ResponseField name="BabyBearExtElem" type="struct">
+  Baby Bear extension field element (degree 4).
+
+  ```rust
+  pub struct BabyBearExtElem([BabyBearElem; 4]);
+  
+  impl BabyBearExtElem {
+      pub const ZERO: Self;
+      pub const ONE: Self;
+      
+      pub fn from_subelems(elems: [BabyBearElem; 4]) -> Self;
+      pub fn subelems(&self) -> &[BabyBearElem; 4];
+  }
+  ```
+
+  **Example:**
+  ```rust
+  use risc0_core::field::baby_bear::{BabyBearElem, BabyBearExtElem};
+  use risc0_core::field::{Elem, ExtElem};
+  
+  let a = BabyBearElem::new(1);
+  let b = BabyBearElem::new(2);
+  let c = BabyBearElem::new(3);
+  let d = BabyBearElem::new(4);
+  
+  let ext = BabyBearExtElem::from_subelems([a, b, c, d]);
+  ```
+</ResponseField>
+
+## Goldilocks Field
+
+<ResponseField name="goldilocks" type="module">
+  Goldilocks prime field implementation.
+
+  ```rust
+  pub mod goldilocks {
+      pub type GoldilocksElem;
+  }
+  ```
+
+  **Prime:** p = 2^64 - 2^32 + 1
+  
+  **Properties:**
+  - 64-bit prime field
+  - Excellent for 64-bit architectures
+  - Fast modular reduction
+</ResponseField>
+
+## Random Number Generation
+
+<ResponseField name="random" type="trait method">
+  Generate random field element.
+
+  ```rust
+  use risc0_core::field::baby_bear::BabyBearElem;
+  use risc0_core::field::Elem;
+  use rand::thread_rng;
+  
+  let mut rng = thread_rng();
+  let random_elem = BabyBearElem::random(&mut rng);
+  ```
+</ResponseField>
+
+## Performance Profiling (with `perf` feature)
+
+<ResponseField name="perf" type="module">
+  Performance profiling utilities.
+
+  Integrates with:
+  - **NVTX:** NVIDIA profiling for CUDA
+  - **Puffin:** Rust profiling framework
+</ResponseField>
+
+### Profiling Macros
+
+```rust
+#[cfg(feature = "perf")]
+use risc0_core::perf::profile_scope;
+
+fn expensive_operation() {
+    profile_scope!("expensive_operation");
+    // ... code to profile
+}
+```
+
+## Field Arithmetic
+
+### Basic Operations
+
+```rust
+use risc0_core::field::baby_bear::BabyBearElem;
+
+let a = BabyBearElem::new(10);
+let b = BabyBearElem::new(20);
+
+// Addition
+let sum = a + b;
+
+// Multiplication
+let product = a * b;
+
+// Subtraction
+let diff = a - b;
+
+// Inversion (multiplicative inverse)
+let inv = a.inv();
+assert_eq!(a * inv, BabyBearElem::ONE);
+```
+
+### Power and Exponentiation
+
+```rust
+use risc0_core::field::baby_bear::BabyBearElem;
+use risc0_core::field::Elem;
+
+let a = BabyBearElem::new(2);
+let result = a.pow(10); // 2^10 mod p
+```
+
+### Extension Field Operations
+
+```rust
+use risc0_core::field::baby_bear::{BabyBearElem, BabyBearExtElem};
+use risc0_core::field::{Elem, ExtElem};
+
+let a = BabyBearExtElem::from_subelems([
+    BabyBearElem::new(1),
+    BabyBearElem::new(2),
+    BabyBearElem::new(3),
+    BabyBearElem::new(4),
+]);
+
+let b = BabyBearExtElem::from_subelems([
+    BabyBearElem::new(5),
+    BabyBearElem::new(6),
+    BabyBearElem::new(7),
+    BabyBearElem::new(8),
+]);
+
+let sum = a + b;
+let product = a * b;
+```
+
+## Batch Operations
+
+```rust
+use risc0_core::field::baby_bear::BabyBearElem;
+use risc0_core::field::Elem;
+
+fn batch_mul(elems: &[BabyBearElem]) -> BabyBearElem {
+    elems.iter().fold(BabyBearElem::ONE, |acc, &x| acc * x)
+}
+
+fn batch_add(elems: &[BabyBearElem]) -> BabyBearElem {
+    elems.iter().fold(BabyBearElem::ZERO, |acc, &x| acc + x)
+}
+```
+
+## Conversion and Serialization
+
+```rust
+use risc0_core::field::baby_bear::BabyBearElem;
+
+// To/from u32
+let elem = BabyBearElem::new(42);
+let value: u32 = elem.as_u32();
+let elem2 = BabyBearElem::from_u32(value);
+
+assert_eq!(elem, elem2);
+
+// Bytemuck support (zero-copy)
+use bytemuck::{Pod, Zeroable};
+
+let bytes: &[u8] = bytemuck::bytes_of(&elem);
+let elem_ref: &BabyBearElem = bytemuck::from_bytes(bytes);
+```
+
+## Constants
+
+```rust
+use risc0_core::field::baby_bear::BabyBearElem;
+use risc0_core::field::Elem;
+
+assert_eq!(BabyBearElem::ZERO.as_u32(), 0);
+assert_eq!(BabyBearElem::ONE.as_u32(), 1);
+
+// INVALID is used for uninitialized/error states
+let invalid = BabyBearElem::INVALID;
+```
+
+## Field Properties
+
+### Baby Bear
+
+| Property | Value |
+|----------|-------|
+| Prime | 2^31 - 2^27 + 1 |
+| Bits | 31 |
+| Extension Degree | 4 |
+| Primitive Root | 31 |
+| Two-Adicity | 27 |
+
+### Goldilocks
+
+| Property | Value |
+|----------|-------|
+| Prime | 2^64 - 2^32 + 1 |
+| Bits | 64 |
+| Two-Adicity | 32 |
+
+## Performance
+
+Field operations are highly optimized:
+
+- **SIMD:** Vectorized operations on CPU
+- **GPU:** Parallel field operations on CUDA/Metal
+- **Zero-copy:** Bytemuck integration for efficient memory access
+
+### Benchmarks (typical)
+
+| Operation | Time (ns) |
+|-----------|----------|
+| Addition | ~1 |
+| Multiplication | ~2 |
+| Inversion | ~100 |
+| Extension Mul | ~10 |
+
+## Examples
+
+### Polynomial Evaluation
+
+```rust
+use risc0_core::field::baby_bear::BabyBearElem;
+use risc0_core::field::Elem;
+
+fn eval_poly(coeffs: &[BabyBearElem], x: BabyBearElem) -> BabyBearElem {
+    coeffs.iter().rev().fold(BabyBearElem::ZERO, |acc, &coeff| {
+        acc * x + coeff
+    })
+}
+
+let coeffs = [
+    BabyBearElem::new(1),
+    BabyBearElem::new(2),
+    BabyBearElem::new(3),
+];
+let x = BabyBearElem::new(5);
+let result = eval_poly(&coeffs, x); // 3*5^2 + 2*5 + 1 = 86
+```
+
+### Matrix Multiplication
+
+```rust
+use risc0_core::field::baby_bear::BabyBearElem;
+use risc0_core::field::Elem;
+
+fn mat_vec_mul(
+    matrix: &[Vec<BabyBearElem>],
+    vector: &[BabyBearElem],
+) -> Vec<BabyBearElem> {
+    matrix
+        .iter()
+        .map(|row| {
+            row.iter()
+                .zip(vector)
+                .map(|(&a, &b)| a * b)
+                .fold(BabyBearElem::ZERO, |acc, x| acc + x)
+        })
+        .collect()
+}
+```
+
+## Thread Safety
+
+Field elements are `Copy` and `Send + Sync`, making them safe for concurrent use:
+
+```rust
+use risc0_core::field::baby_bear::BabyBearElem;
+use rayon::prelude::*;
+
+fn parallel_square(elems: &[BabyBearElem]) -> Vec<BabyBearElem> {
+    elems.par_iter().map(|&x| x * x).collect()
+}
+```
+
+## Links
+
+- [docs.rs](https://docs.rs/risc0-core)
+- [GitHub](https://github.com/risc0/risc0/tree/main/risc0/core)
+- [Crate](https://crates.io/crates/risc0-core)
+- [Finite Field Theory](https://en.wikipedia.org/wiki/Finite_field)

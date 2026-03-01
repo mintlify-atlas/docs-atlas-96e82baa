@@ -1,0 +1,105 @@
+---
+title: Installation
+description: Install the RISC Zero toolchain and start building zkVM applications
+---
+
+# Installation
+
+This guide will walk you through installing the RISC Zero toolchain, which includes everything you need to build, prove, and verify zkVM applications.
+
+## Prerequisites
+
+<Steps>
+  <Step title="Install Rust">
+    First, you'll need Rust installed on your system. If you don't have it already, install it using rustup:
+
+    ```bash
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+    ```
+
+    See the [official Rust installation guide](https://doc.rust-lang.org/cargo/getting-started/installation.html) for more details.
+  </Step>
+</Steps>
+
+## Install rzup
+
+The RISC Zero toolchain is managed by `rzup`, our toolchain installer. To install `rzup`, run the following command and follow the instructions:
+
+```bash
+curl -L https://risczero.com/install | bash
+```
+
+This will download and install `rzup` to your system.
+
+## Install the RISC Zero toolchain
+
+Once `rzup` is installed, you can install the complete RISC Zero toolchain:
+
+```bash
+rzup install
+```
+
+This command installs:
+- The RISC Zero Rust toolchain for compiling guest programs
+- `cargo-risczero` CLI tool for managing projects
+- The necessary components to build and prove zkVM applications
+
+<Note>
+The following pre-built host targets are available:
+- `aarch64-apple-darwin` (Apple Silicon macOS)
+- `x86_64-unknown-linux-gnu` (Linux x86_64)
+
+If you need to install on a different platform, you can use the `cargo risczero build-toolchain` command to build the toolchain locally.
+</Note>
+
+## Verify the installation
+
+Verify that the installation was successful by checking the version:
+
+```bash
+cargo risczero --version
+```
+
+You can also verify the Rust toolchain was installed correctly:
+
+```bash
+rustup toolchain list --verbose | grep risc0
+```
+
+## Docker (optional)
+
+<Warning>
+The `cargo risczero build` command requires Docker to be available in your PATH for deterministic builds.
+</Warning>
+
+If you plan to use the deterministic build feature (which ensures consistent ImageIDs across different machines), you'll need Docker installed:
+
+- **Developer machines**: Install [Docker Desktop](https://docs.docker.com/desktop/)
+- **CI/CD**: Install the Docker CLI for your platform
+
+Deterministic builds are important for security, as they ensure that all builds of your guest code produce the same ImageID regardless of the build environment.
+
+## Installing from source
+
+If you prefer to install `cargo-risczero` from local source:
+
+```bash
+cargo install --path risc0/cargo-risczero
+```
+
+After installation, verify it works:
+
+```bash
+cargo risczero --version
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Build your first zkVM application
+  </Card>
+  <Card title="cargo risczero" icon="terminal" href="https://github.com/risc0/risc0/blob/main/risc0/cargo-risczero/README.md">
+    Learn more about the cargo risczero CLI
+  </Card>
+</CardGroup>

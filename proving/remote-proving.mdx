@@ -1,0 +1,130 @@
+---
+title: Remote Proving with Bonsai
+description: Generate proofs remotely using Boundless, a decentralized proving marketplace for RISC Zero applications
+---
+
+Boundless is a decentralized proving marketplace that lets you generate proofs for your RISC Zero zkVM applications without using your own hardware. Instead of running provers locally, you request proofs from the Boundless protocol, and permissionless provers generate them on your behalf.
+
+## Why Use Boundless?
+
+Boundless offers several advantages over local proving:
+
+- **No Hardware Required**: Generate proofs without investing in expensive GPU infrastructure
+- **High Reliability**: Decentralized architecture ensures high availability and fault tolerance
+- **Scalability**: Handle variable workloads without managing your own infrastructure
+- **Cost Efficiency**: Pay only for the proofs you need, without maintaining idle hardware
+
+<Info>
+For applications requiring **private data**, consider [local proving](/proving/local-proving) to ensure your sensitive information never leaves your machine.
+</Info>
+
+## Getting Started with Boundless
+
+Boundless provides a straightforward way to offload proof generation to the network. Here's how to get started:
+
+<Steps>
+
+### Set Up Your Account
+
+Visit the [Boundless website](https://boundless.network) to create an account and obtain your API credentials.
+
+### Install the SDK
+
+Add the Bonsai SDK to your project:
+
+```toml Cargo.toml
+[dependencies]
+bonsai-sdk = "0.8"
+risc0-zkvm = { version = "1.0", features = ["prove"] }
+```
+
+### Configure Environment Variables
+
+Set your Bonsai API credentials:
+
+```bash
+export BONSAI_API_URL="https://api.bonsai.xyz"
+export BONSAI_API_KEY="your_api_key_here"
+```
+
+</Steps>
+
+## How Boundless Works
+
+When you request a proof through Boundless:
+
+1. **Specify the zkVM application** and inputs you want to run
+2. **Submit the request** to the Boundless protocol
+3. **Permissionless provers** compete to generate your proof
+4. **Receive your receipt** when proving completes
+
+The entire process is transparent and verifiable, ensuring the integrity of your proofs.
+
+## Documentation and Tutorials
+
+Boundless provides comprehensive documentation to help you get started:
+
+<CardGroup cols={2}>
+  <Card title="Boundless Docs" icon="book" href="https://docs.beboundless.xyz">
+    Complete documentation for the Boundless protocol
+  </Card>
+  <Card title="Quick Start" icon="rocket" href="https://docs.beboundless.xyz/developers/quick-start">
+    Get up and running in minutes
+  </Card>
+  <Card title="Request a Proof Tutorial" icon="graduation-cap" href="https://docs.beboundless.xyz/developers/tutorials/request">
+    Step-by-step guide to requesting proofs
+  </Card>
+  <Card title="Bonsai SDK" icon="code" href="/proving/bonsai-sdk">
+    Learn to use the Bonsai SDK directly
+  </Card>
+</CardGroup>
+
+## Comparison: Boundless vs Local Proving
+
+| Feature | Boundless | Local Proving |
+|---------|-----------|---------------|
+| **Setup Complexity** | Low - just API credentials | Medium - requires hardware setup |
+| **Hardware Required** | None | CPU/GPU infrastructure |
+| **Scalability** | High - elastic capacity | Limited by your hardware |
+| **Cost Model** | Pay per proof | Fixed hardware costs |
+| **Private Data** | Data sent to provers | Data stays on your machine |
+| **Latency** | Network dependent | Local - typically faster |
+| **Availability** | High (decentralized) | Depends on your infrastructure |
+
+## Best Practices
+
+<Warning>
+**Private Data Considerations**: If your zkVM application processes sensitive information, ensure you understand what data is being sent to the proving network. For maximum privacy, use [local proving](/proving/local-proving).
+</Warning>
+
+<Note>
+**Development Workflow**: Many teams use local proving during development for faster iteration, then switch to Boundless for production deployments.
+</Note>
+
+## Monitoring and Debugging
+
+Boundless provides tools to monitor your proof requests:
+
+- **Session Status**: Track the progress of your proving jobs
+- **Error Logs**: Access detailed error messages if proving fails  
+- **Usage Metrics**: Monitor your API usage and costs
+- **Quotas**: View your current cycle budget and limits
+
+Refer to the [Bonsai SDK documentation](/proving/bonsai-sdk) for details on checking session status and retrieving logs.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Bonsai SDK Reference" icon="terminal" href="/proving/bonsai-sdk">
+    Detailed SDK usage and API reference
+  </Card>
+  <Card title="Local Proving" icon="computer" href="/proving/local-proving">
+    Set up local proving for development
+  </Card>
+  <Card title="Groth16 Proofs" icon="shield" href="/proving/groth16">
+    Generate blockchain-ready SNARK proofs
+  </Card>
+  <Card title="Proof Composition" icon="layer-group" href="/proving/proof-composition">
+    Compose proofs for modular applications
+  </Card>
+</CardGroup>

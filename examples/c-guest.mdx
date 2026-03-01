@@ -1,0 +1,554 @@
+---
+title: "C Guest Program"
+description: "Write zkVM guest programs in C for low-level control and legacy code integration"
+---
+
+Write zkVM guest programs in C to integrate legacy codebases or achieve low-level control over execution.
+
+## What You'll Learn
+
+- Writing guest programs in C
+- Using the C platform API
+- Compiling C code for RISC-V zkVM
+- Reading inputs and committing outputs in C
+
+<Note>
+This example is experimental and hasn't been extensively tested. Use Rust for production applications when possible.
+</Note>
+
+## Overview
+
+While most zkVM programs are written in Rust, you can also use C for:
+- **Legacy Integration**: Port existing C codebases
+- **Low-Level Control**: Direct memory management
+- **Performance**: Hand-optimized C code
+- **Team Expertise**: Leverage C programming skills
+
+## How It Works
+
+<Steps>
+
+### C Guest Program
+
+The guest multiplies two numbers in C:
+
+```c guest/main.c
+#include "platform.h"
+#include <assert.h>
+#include <stdint.h>
+
+union u32_cast {
+    uint32_t value;
+    uint8_t buffer[4];
+};
+
+int main() {
+    // Initialize SHA-256 hasher for commits
+    sha256_state* hasher = init_sha256();
+
+    // Read two u32 values from host (little-endian)
+    union u32_cast a;
+    union u32_cast b;
+    assert(env_read(a.buffer, 4) == 4);
+    assert(env_read(b.buffer, 4) == 4);
+
+    // Multiply
+    a.value *= b.value;
+
+    // Commit result to journal
+    env_commit(hasher, a.buffer, sizeof(a.buffer));
+    
+    // Exit successfully
+    env_exit(hasher, 0);
+
+    return 0;
+}
+```
+
+### Platform API
+
+The C platform API provides zkVM functionality:
+
+```c guest/platform.h
+#ifndef PLATFORM_H
+#define PLATFORM_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+// SHA-256 state for journal commits
+typedef struct sha256_state sha256_state;
+
+// Initialize SHA-256 hasher
+sha256_state* init_sha256(void);
+
+// Read from host
+size_t env_read(uint8_t* buf, size_t len);
+
+// Commit to journal
+void env_commit(sha256_state* hasher, const uint8_t* data, size_t len);
+
+// Exit the guest program
+void env_exit(sha256_state* hasher, int exit_code);
+
+// Logging
+void env_log(const char* msg);
+
+#endif
+```
+
+### Makefile
+
+Build and run using Make:
+
+```makefile Makefile
+# Build the C guest program
+build:
+	@echo "Building C guest program..."
+	cargo build --release
+
+# Execute in zkVM (fast, no proof)
+execute: build
+	@echo "Executing in zkVM..."
+	cargo run --release --bin execute
+
+# Generate proof (slow)
+prove: build
+	@echo "Generating proof..."
+	cargo run --release --bin prove
+
+# Run tests
+test:
+	cargo test --release
+
+clean:
+	cargo clean
+
+.PHONY: build execute prove test clean
+```
+
+</Steps>
+
+## Running the Example
+
+<Steps>
+
+### Install Dependencies
+
+Install the RISC Zero toolchain:
+
+```bash
+curl -L https://risczero.com/install | bash
+rzup install
+```
+
+### Execute (Fast)
+
+Run without generating a proof:
+
+```bash
+make execute
+```
+
+### Prove (Slow)
+
+Generate a full proof:
+
+```bash
+make prove
+```
+
+### Test
+
+Run the test suite:
+
+```bash
+make test
+```
+
+</Steps>
+
+## What Gets Proven?
+
+The receipt proves:
+
+1. **Correct Execution**: The C program ran successfully
+2. **Computation Result**: The product is in the journal
+3. **Input Processing**: Two numbers were read and multiplied
+4. **Deterministic Output**: Result matches the committed value
+
+## C Platform API Reference
+
+### Reading Inputs
+
+Read data from the host:
+
+```c
+size_t env_read(uint8_t* buf, size_t len);
+```
+
+**Parameters:**
+- `buf`: Buffer to read into
+- `len`: Number of bytes to read
+
+**Returns:** Number of bytes actually read
+
+**Example:**
+```c
+uint32_t value;
+assert(env_read((uint8_t*)&value, sizeof(value)) == sizeof(value));
+```
+
+### Committing Outputs
+
+Commit data to the journal:
+
+```c
+void env_commit(sha256_state* hasher, const uint8_t* data, size_t len);
+```
+
+**Parameters:**
+- `hasher`: SHA-256 state from `init_sha256()`
+- `data`: Data to commit
+- `len`: Length of data
+
+**Example:**
+```c
+sha256_state* hasher = init_sha256();
+uint32_t result = 42;
+env_commit(hasher, (uint8_t*)&result, sizeof(result));
+```
+
+### Exiting
+
+Exit the guest program:
+
+```c
+void env_exit(sha256_state* hasher, int exit_code);
+```
+
+**Parameters:**
+- `hasher`: SHA-256 state from `init_sha256()`
+- `exit_code`: Exit code (0 for success)
+
+**Example:**
+```c
+env_exit(hasher, 0);  // Success
+env_exit(hasher, 1);  // Error
+```
+
+### Logging
+
+Log messages during execution:
+
+```c
+void env_log(const char* msg);
+```
+
+**Example:**
+```c
+env_log("Processing input...");
+```
+
+<Note>
+Logs are only visible during execution, not in the proof.
+</Note>
+
+## Memory Management
+
+The zkVM provides a standard memory layout:
+
+```
+0x00000000  ────────  Code
+            ...
+0x00400000  ────────  Data
+            ...
+0x00800000  ────────  Heap
+            ↑ grows up
+            ...
+0x80000000  ────────  Stack
+            ↓ grows down
+```
+
+### Dynamic Allocation
+
+Use standard C allocation:
+
+```c
+#include <stdlib.h>
+
+// Allocate
+int* array = malloc(100 * sizeof(int));
+if (array == NULL) {
+    env_log("Allocation failed");
+    env_exit(hasher, 1);
+}
+
+// Use
+for (int i = 0; i < 100; i++) {
+    array[i] = i;
+}
+
+// Free
+free(array);
+```
+
+### Stack Usage
+
+Be mindful of stack size:
+
+```c
+// OK: Small stack allocation
+int small_array[100];
+
+// Risky: Large stack allocation
+int large_array[1000000];  // May overflow stack
+
+// Better: Use heap for large allocations
+int* large_array = malloc(1000000 * sizeof(int));
+```
+
+## Porting C Code
+
+### Compatible Features
+
+**Works in zkVM:**
+- Standard library (`stdio.h`, `stdlib.h`, `string.h`, etc.)
+- Math functions (`math.h`)
+- Integer operations
+- Pointer arithmetic
+- Dynamic allocation
+- Function calls
+- Recursion
+
+**Doesn't work:**
+- System calls (`open`, `socket`, etc.)
+- Threading (`pthread`)
+- True randomness (`rand()` needs seeding)
+- File I/O (use `env_read` instead)
+- Time functions (`time()`, `clock()`)
+
+### Porting Example
+
+Original code:
+```c
+#include <stdio.h>
+
+int main() {
+    int a, b;
+    scanf("%d %d", &a, &b);
+    printf("%d\n", a * b);
+    return 0;
+}
+```
+
+zkVM version:
+```c
+#include "platform.h"
+
+int main() {
+    sha256_state* hasher = init_sha256();
+    
+    // Replace scanf with env_read
+    int a, b;
+    env_read((uint8_t*)&a, sizeof(a));
+    env_read((uint8_t*)&b, sizeof(b));
+    
+    int result = a * b;
+    
+    // Replace printf with env_commit
+    env_commit(hasher, (uint8_t*)&result, sizeof(result));
+    env_exit(hasher, 0);
+    
+    return 0;
+}
+```
+
+## Use Cases
+
+### Legacy Cryptography
+
+Port existing crypto implementations:
+
+```c
+// Existing SHA-256 implementation
+void sha256(const uint8_t* input, size_t len, uint8_t* output);
+
+int main() {
+    sha256_state* hasher = init_sha256();
+    
+    // Read input
+    uint8_t input[1024];
+    size_t len = env_read(input, sizeof(input));
+    
+    // Compute hash
+    uint8_t hash[32];
+    sha256(input, len, hash);
+    
+    // Commit result
+    env_commit(hasher, hash, sizeof(hash));
+    env_exit(hasher, 0);
+    return 0;
+}
+```
+
+### Signal Processing
+
+Port DSP algorithms:
+
+```c
+#include <math.h>
+
+void fft(float* real, float* imag, int n) {
+    // FFT implementation
+}
+
+int main() {
+    sha256_state* hasher = init_sha256();
+    
+    // Read signal data
+    int n;
+    env_read((uint8_t*)&n, sizeof(n));
+    
+    float* real = malloc(n * sizeof(float));
+    float* imag = malloc(n * sizeof(float));
+    
+    env_read((uint8_t*)real, n * sizeof(float));
+    
+    // Process
+    fft(real, imag, n);
+    
+    // Commit result
+    env_commit(hasher, (uint8_t*)real, n * sizeof(float));
+    
+    free(real);
+    free(imag);
+    env_exit(hasher, 0);
+    return 0;
+}
+```
+
+### Embedded Systems
+
+Verify embedded algorithms:
+
+```c
+// Controller logic from embedded system
+float pid_controller(float setpoint, float measured) {
+    static float integral = 0;
+    static float previous_error = 0;
+    
+    float error = setpoint - measured;
+    integral += error;
+    float derivative = error - previous_error;
+    previous_error = error;
+    
+    return KP * error + KI * integral + KD * derivative;
+}
+
+int main() {
+    // Prove controller behaves correctly
+    // Read inputs, run controller, commit outputs
+}
+```
+
+## Performance Considerations
+
+### Cycle Counts
+
+C operations have predictable cycle costs:
+
+| Operation | Cycles (approx) |
+|-----------|----------------|
+| Addition | 1 |
+| Multiplication | 1 |
+| Division | 30-40 |
+| Function call | 2-3 |
+| Memory load | 1 |
+| Memory store | 1 |
+
+### Optimization Tips
+
+**Use integer math:**
+```c
+// Slower
+float result = a * 3.14159f;
+
+// Faster
+int result = (a * 314159) / 100000;
+```
+
+**Avoid division:**
+```c
+// Slower
+int half = a / 2;
+
+// Faster
+int half = a >> 1;
+```
+
+**Inline small functions:**
+```c
+static inline int max(int a, int b) {
+    return a > b ? a : b;
+}
+```
+
+## Debugging
+
+### Printf Debugging
+
+Use `env_log` for debugging:
+
+```c
+char buf[100];
+snprintf(buf, sizeof(buf), "Value: %d", value);
+env_log(buf);
+```
+
+### Assertions
+
+Use assertions liberally:
+
+```c
+#include <assert.h>
+
+assert(value > 0);
+assert(ptr != NULL);
+assert(len <= MAX_SIZE);
+```
+
+Failed assertions will cause the guest to panic.
+
+## Comparison: C vs Rust
+
+| Feature | C | Rust |
+|---------|---|------|
+| Memory safety | Manual | Automatic |
+| Learning curve | Moderate | Steep |
+| Legacy code | Easy to port | Needs rewrite |
+| Performance | Excellent | Excellent |
+| Safety guarantees | None | Strong |
+| Community support | Mature | Growing |
+| Recommended for | Legacy ports | New projects |
+
+<Note>
+Use Rust for new projects. Use C only when porting existing code or when team expertise requires it.
+</Note>
+
+## Limitations
+
+Current limitations:
+
+- **Experimental**: Not as tested as Rust guests
+- **No stdlib**: Limited standard library support
+- **Manual memory**: No automatic safety
+- **Build complexity**: Requires custom toolchain
+- **Debugging**: Harder to debug than Rust
+
+## Next Steps
+
+- Try writing a Rust guest for comparison
+- Port existing C libraries
+- Explore [Rust examples](/examples/hello-world)
+- Learn about [zkVM architecture](https://dev.risczero.com/zkvm)

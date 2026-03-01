@@ -1,122 +1,174 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "RISC Zero",
+  "theme": "aspen",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#4F46E5",
+    "light": "#818CF8",
+    "dark": "#3730A3"
   },
-  "favicon": "/favicon.svg",
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/risc0/risc0"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/risc0/risc0"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "introduction",
+              "installation",
+              "quickstart"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/zkvm-overview",
+              "concepts/architecture",
+              "concepts/guest-and-host",
+              "concepts/receipts-and-verification",
+              "concepts/security-model"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "zkVM Development",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "zkvm/guest-code",
+              "zkvm/host-code",
+              "zkvm/building-methods",
+              "zkvm/io-and-commits",
+              "zkvm/debugging"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Proving",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "proving/local-proving",
+              "proving/remote-proving",
+              "proving/bonsai-sdk",
+              "proving/proof-composition",
+              "proving/groth16"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "advanced/optimization",
+              "advanced/profiling",
+              "advanced/precompiles",
+              "advanced/gpu-acceleration",
+              "advanced/recursion"
+            ]
+          },
+          {
+            "group": "Blockchain Integration",
+            "pages": [
+              "blockchain/overview",
+              "blockchain/ethereum",
+              "blockchain/contract-verification"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Core Crates",
             "pages": [
-              "api-reference/introduction"
+              "api/risc0-zkvm",
+              "api/risc0-build",
+              "api/risc0-zkvm-platform"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Proving & Verification",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/risc0-zkp",
+              "api/risc0-groth16",
+              "api/bonsai-sdk"
+            ]
+          },
+          {
+            "group": "Circuits",
+            "pages": [
+              "api/risc0-circuit-rv32im",
+              "api/risc0-circuit-recursion",
+              "api/risc0-circuit-keccak"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "api/risc0-binfmt",
+              "api/risc0-core",
+              "api/cargo-risczero"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Examples",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "examples/hello-world",
+              "examples/composition"
+            ]
+          },
+          {
+            "group": "Cryptography",
+            "pages": [
+              "examples/digital-signature",
+              "examples/password-checker",
+              "examples/jwt-validator"
+            ]
+          },
+          {
+            "group": "Blockchain",
+            "pages": [
+              "examples/bn254",
+              "examples/bls12-381",
+              "examples/groth16-verifier"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "examples/chess",
+              "examples/bevy",
+              "examples/c-guest"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Resources",
+        "groups": [
+          {
+            "group": "Additional Resources",
+            "pages": [
+              "resources/benchmarks",
+              "resources/faq",
+              "resources/troubleshooting",
+              "resources/migration-guide",
+              "resources/contributing"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

@@ -1,0 +1,443 @@
+---
+title: cargo-risczero
+description: CLI tool for RISC Zero development
+---
+
+# cargo-risczero
+
+The `cargo-risczero` crate provides command-line tools for building, testing, and managing RISC Zero zkVM projects.
+
+## Installation
+
+```bash
+cargo install cargo-risczero
+rzup install
+```
+
+## Overview
+
+The `cargo risczero` command provides:
+
+- **Project scaffolding:** Create new zkVM projects
+- **Build management:** Compile guest programs
+- **Toolchain management:** Install RISC-V toolchains
+- **Testing utilities:** Run and verify proofs
+
+<Note>
+  After installing, run `rzup install` to set up the required RISC-V toolchain.
+</Note>
+
+## Commands
+
+### new
+
+<ResponseField name="cargo risczero new" type="command">
+  Create a new RISC Zero project from a template.
+
+  ```bash
+  cargo risczero new <project-name>
+  ```
+
+  **Options:**
+  - `--guest-name <NAME>`: Name for the guest package (default: "method")
+  - `--template <TEMPLATE>`: Template to use
+
+  **Templates:**
+  - `default`: Standard zkVM project structure
+  - `minimal`: Minimal project setup
+
+  **Example:**
+  ```bash
+  cargo risczero new my-zkvm-project
+  cd my-zkvm-project
+  cargo build
+  ```
+
+  **Generated Structure:**
+  ```
+  my-zkvm-project/
+  ├── Cargo.toml
+  ├── host/
+  │   ├── Cargo.toml
+  │   └── src/
+  │       └── main.rs
+  └── methods/
+      ├── Cargo.toml
+      ├── build.rs
+      ├── guest/
+      │   ├── Cargo.toml
+      │   └── src/
+      │       └── main.rs
+      └── src/
+          └── lib.rs
+  ```
+</ResponseField>
+
+### build
+
+<ResponseField name="cargo risczero build" type="command">
+  Build guest programs for the zkVM.
+
+  ```bash
+  cargo risczero build [OPTIONS]
+  ```
+
+  **Options:**
+  - `--manifest-path <PATH>`: Path to Cargo.toml
+  - `--features <FEATURES>`: Comma-separated list of features
+  - `--release`: Build in release mode
+
+  **Example:**
+  ```bash
+  cargo risczero build --release
+  ```
+</ResponseField>
+
+### verify
+
+<ResponseField name="cargo risczero verify" type="command">
+  Verify a receipt file.
+
+  ```bash
+  cargo risczero verify <receipt-file>
+  ```
+
+  **Example:**
+  ```bash
+  cargo risczero verify proof.receipt
+  ```
+</ResponseField>
+
+### install
+
+<ResponseField name="cargo risczero install" type="command">
+  Install RISC Zero toolchain components.
+
+  ```bash
+  cargo risczero install [OPTIONS]
+  ```
+
+  **Options:**
+  - `rust`: Install Rust toolchain
+  - `cpp`: Install C++ toolchain
+
+  **Example:**
+  ```bash
+  cargo risczero install rust
+  cargo risczero install cpp
+  ```
+</ResponseField>
+
+## Feature Flags
+
+<ParamField path="default" type="feature">
+  Includes `r0vm` feature.
+</ParamField>
+
+<ParamField path="r0vm" type="feature">
+  Enables the r0vm runtime and utilities.
+</ParamField>
+
+<ParamField path="experimental" type="feature">
+  Enables experimental features and commands.
+</ParamField>
+
+<ParamField path="cuda" type="feature">
+  Enables CUDA GPU acceleration.
+</ParamField>
+
+<ParamField path="metal" type="feature">
+  Enables Metal GPU acceleration (macOS).
+</ParamField>
+
+<ParamField path="docker" type="feature">
+  Enables Docker-based guest building.
+</ParamField>
+
+## Environment Variables
+
+<ParamField path="RISC0_TOOLCHAIN_VERSION" type="env">
+  Override the default toolchain version.
+  
+  ```bash
+  export RISC0_TOOLCHAIN_VERSION=r0.1.80.0
+  ```
+</ParamField>
+
+<ParamField path="CARGO_RISCZERO_PATH" type="env">
+  Custom path for cargo-risczero cache.
+  
+  ```bash
+  export CARGO_RISCZERO_PATH=~/.cache/cargo-risczero
+  ```
+</ParamField>
+
+## r0vm Binary
+
+The package also provides the `r0vm` binary for running and analyzing guest programs:
+
+### r0vm run
+
+<ResponseField name="r0vm run" type="command">
+  Execute a guest ELF file.
+
+  ```bash
+  r0vm run --elf <elf-file> [OPTIONS]
+  ```
+
+  **Options:**
+  - `--elf <FILE>`: Path to ELF file
+  - `--env <FILE>`: Environment file with input data
+  - `--profile`: Enable profiling
+  - `--trace`: Enable execution tracing
+
+  **Example:**
+  ```bash
+  r0vm run --elf method.elf --env input.json
+  ```
+</ResponseField>
+
+### r0vm info
+
+<ResponseField name="r0vm info" type="command">
+  Display information about an ELF file.
+
+  ```bash
+  r0vm info --elf <elf-file>
+  ```
+
+  Shows:
+  - Image ID
+  - Entry point
+  - Program size
+  - Memory layout
+
+  **Example:**
+  ```bash
+  r0vm info --elf method.elf
+  ```
+</ResponseField>
+
+### r0vm analyze
+
+<ResponseField name="r0vm analyze" type="command">
+  Analyze execution and count cycles.
+
+  ```bash
+  r0vm analyze --elf <elf-file> --env <env-file>
+  ```
+
+  Provides:
+  - Total cycle count
+  - Segment breakdown
+  - Syscall statistics
+  - Memory usage
+
+  **Example:**
+  ```bash
+  r0vm analyze --elf method.elf --env input.json
+  ```
+</ResponseField>
+
+## Project Templates
+
+When creating a new project, `cargo risczero new` generates:
+
+### Host Package
+
+```rust
+// host/src/main.rs
+use risc0_zkvm::{default_prover, ExecutorEnv};
+use methods::{METHOD_NAME_ELF, METHOD_NAME_ID};
+
+fn main() {
+    let env = ExecutorEnv::builder()
+        .write(&input)
+        .unwrap()
+        .build()
+        .unwrap();
+        
+    let prover = default_prover();
+    let receipt = prover.prove(env, METHOD_NAME_ELF).unwrap();
+    
+    receipt.verify(METHOD_NAME_ID).unwrap();
+}
+```
+
+### Guest Package
+
+```rust
+// methods/guest/src/main.rs
+#![no_main]
+use risc0_zkvm::guest::env;
+
+risc0_zkvm::guest::entry!(main);
+
+fn main() {
+    let input: u32 = env::read();
+    let result = input * 2;
+    env::commit(&result);
+}
+```
+
+### Build Script
+
+```rust
+// methods/build.rs
+fn main() {
+    risc0_build::embed_methods();
+}
+```
+
+## Workflow
+
+Typical development workflow:
+
+```bash
+# 1. Create new project
+cargo risczero new my-project
+cd my-project
+
+# 2. Build guest programs
+cargo build --release
+
+# 3. Run the host program
+cargo run --release
+
+# 4. Analyze performance (optional)
+r0vm analyze --elf target/riscv-guest/release/method \
+    --env input.json
+```
+
+## Docker Integration
+
+With the `docker` feature, build guests reproducibly:
+
+```bash
+RISC0_USE_DOCKER=1 cargo build --release
+```
+
+Benefits:
+- Reproducible builds
+- Consistent cycle counts
+- Cross-platform compatibility
+
+## GPU Support
+
+Enable GPU acceleration in your project:
+
+```toml
+# Cargo.toml
+[dependencies]
+risc0-zkvm = { version = "5.0.0", features = ["cuda"] }
+```
+
+Or for Metal on macOS:
+
+```toml
+risc0-zkvm = { version = "5.0.0", features = ["metal"] }
+```
+
+## Troubleshooting
+
+### Toolchain Issues
+
+```bash
+# Reinstall toolchain
+rzup install rust --force
+
+# Check installation
+rzup toolchain list
+```
+
+### Build Issues
+
+```bash
+# Clean build artifacts
+cargo clean
+
+# Rebuild with verbose output
+cargo build --verbose
+```
+
+### Environment Variables
+
+```bash
+# Enable debug logging
+export RUST_LOG=debug
+
+# Skip Docker
+export RISC0_USE_DOCKER=0
+```
+
+## Examples
+
+### Creating a Simple Project
+
+```bash
+# Create project
+cargo risczero new calculator
+cd calculator
+
+# Build
+cargo build --release
+
+# Run
+cargo run --release
+```
+
+### Custom Guest Features
+
+```bash
+# Build with specific features
+cargo risczero build --features "my-feature,another-feature"
+```
+
+### Profiling
+
+```bash
+# Run with profiling
+r0vm run --elf method.elf --env input.json --profile
+
+# View profile data
+open profile.json
+```
+
+## Integration with IDEs
+
+### VS Code
+
+Add to `.vscode/tasks.json`:
+
+```json
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build Guest",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["risczero", "build"],
+      "group": "build"
+    }
+  ]
+}
+```
+
+### Rust Analyzer
+
+Add to `.vscode/settings.json`:
+
+```json
+{
+  "rust-analyzer.checkOnSave.allTargets": false,
+  "rust-analyzer.cargo.target": "x86_64-unknown-linux-gnu"
+}
+```
+
+## Links
+
+- [docs.rs](https://docs.rs/cargo-risczero)
+- [GitHub](https://github.com/risc0/risc0/tree/main/risc0/cargo-risczero)
+- [Crate](https://crates.io/crates/cargo-risczero)
+- [rzup Documentation](https://dev.risczero.com/api/zkvm/install)

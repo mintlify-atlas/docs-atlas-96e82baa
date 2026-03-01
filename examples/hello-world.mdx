@@ -1,0 +1,138 @@
+---
+title: "Hello World"
+description: "Build your first zkVM application that proves knowledge of factors"
+---
+
+The Hello World example is a minimal zkVM application that demonstrates the core concepts of RISC Zero. It proves that you know two non-trivial factors of a composite number without revealing what those factors are.
+
+## What You'll Learn
+
+- How to structure a zkVM application with host and guest programs
+- How to pass data between host and guest
+- How to commit values to the journal
+- How to verify a receipt
+
+## Project Structure
+
+zkVM applications are organized into two parts:
+
+- **Host Program** (`src/main.rs`): Executes the guest program and generates proofs
+- **Guest Program** (`methods/guest/src/main.rs`): Runs inside the zkVM and performs the computation
+
+## How It Works
+
+<Steps>
+
+### Guest Program
+
+The guest program receives two numbers from the host, verifies they're non-trivial factors, and commits their product to the journal:
+
+```rust methods/guest/src/main.rs
+use risc0_zkvm::guest::env;
+
+fn main() {
+    // Load the first number from the host
+    let a: u64 = env::read();
+    // Load the second number from the host
+    let b: u64 = env::read();
+    // Verify that neither of them are 1 (i.e. nontrivial factors)
+    if a == 1 || b == 1 {
+        panic!("Trivial factors")
+    }
+    // Compute the product while being careful with integer overflow
+    let product = a.checked_mul(b).expect("Integer overflow");
+    env::commit(&product);
+}
+```
+
+### Host Program
+
+The host program provides the factors to the guest, generates a proof, and verifies it:
+
+```rust src/main.rs
+use hello_world::multiply;
+use hello_world_methods::MULTIPLY_ID;
+
+fn main() {
+    // Pick two numbers
+    let (receipt, _) = multiply(17, 23);
+
+    // Here is where one would send 'receipt' over the network...
+
+    // Verify receipt, panic if it's wrong
+    receipt.verify(MULTIPLY_ID).expect(
+        "Code you have proven should successfully verify",
+    );
+}
+```
+
+</Steps>
+
+## Running the Example
+
+<Steps>
+
+### Install Dependencies
+
+First, install the RISC Zero toolchain:
+
+```bash
+curl -L https://risczero.com/install | bash
+rzup install
+```
+
+### Run the Example
+
+Clone the examples repository and run:
+
+```bash
+cargo run --release
+```
+
+You should see output confirming that you've constructed a zero-knowledge proof that you know the factors of 391 (17 × 23).
+
+</Steps>
+
+## What Gets Proven?
+
+The receipt proves:
+
+1. The guest program was executed correctly
+2. The value in `receipt.journal` (391) is the product of two non-trivial factors
+3. The prover knows what those factors are (17 and 23)
+
+**Critically**, the factors themselves are never revealed - only their product appears in the journal.
+
+<Note>
+This demonstrates the "zero-knowledge" aspect: Alice proves she knows the factorization without revealing the actual factors.
+</Note>
+
+## Key Concepts
+
+### Receipt
+
+A receipt is cryptographic proof that a program executed correctly. It contains:
+- **Journal**: Public outputs from the program
+- **Seal**: Cryptographic proof of correct execution
+- **Image ID**: Identifier of the program that was executed
+
+### Journal
+
+The journal is a public record of values committed during execution using `env::commit()`. Anyone with the receipt can read the journal.
+
+### Image ID
+
+The Image ID uniquely identifies the guest program. It's derived from the compiled guest code, so any change to the guest program changes the Image ID.
+
+## Use Cases
+
+- **Privacy-preserving computations**: Prove you performed a calculation correctly without revealing inputs
+- **Credential verification**: Prove you have valid credentials without exposing them
+- **Computational integrity**: Offload expensive computations and verify results cheaply
+- **Blockchain applications**: Generate proofs off-chain for on-chain verification
+
+## Next Steps
+
+- Learn about [proof composition](/examples/composition)
+- Explore [cryptographic examples](/examples/digital-signature)
+- Build on [Bonsai](https://dev.bonsai.xyz) for remote proving

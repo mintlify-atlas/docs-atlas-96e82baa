@@ -1,0 +1,342 @@
+---
+title: risc0-groth16
+description: Groth16 SNARK verifier and STARK-to-SNARK transformation
+---
+
+# risc0-groth16
+
+The `risc0-groth16` crate implements a Groth16 SNARK verifier over the BN254 elliptic curve and provides functionality to convert RISC Zero STARK proofs into Groth16 SNARKs for efficient on-chain verification.
+
+## Installation
+
+```toml
+[dependencies]
+risc0-groth16 = "1.3.0"
+```
+
+## Overview
+
+Groth16 proofs are much smaller and faster to verify than STARK proofs, making them ideal for blockchain applications. This crate allows you to:
+
+1. Verify existing Groth16 proofs
+2. Convert STARK proofs to Groth16 SNARKs ("shrink wrap")
+
+<Warning>
+  The `prove` feature requires an x86 architecture and Docker installation. See the [installation guide](https://github.com/risc0/risc0/tree/main/groth16_proof) for setup.
+</Warning>
+
+## Feature Flags
+
+<ParamField path="prove" type="feature">
+  Enables STARK-to-SNARK transformation.
+  - **Implies:** `std`
+  - **Requirements:** x86 architecture, Docker
+</ParamField>
+
+<ParamField path="cuda" type="feature">
+  Enables CUDA GPU acceleration for proof generation.
+  - **Implies:** `prove`
+</ParamField>
+
+<ParamField path="std" type="feature">
+  Enables standard library support (enabled by default).
+</ParamField>
+
+## Types
+
+### Verifier
+
+<ResponseField name="Verifier" type="struct">
+  Groth16 proof verifier.
+
+  ```rust
+  pub struct Verifier {
+      // ...
+  }
+  
+  impl Verifier {
+      pub fn from_json(
+          proof: ProofJson,
+          public_inputs: PublicInputsJson,
+          verifying_key: VerifyingKeyJson,
+      ) -> Result<Self>;
+      
+      pub fn verify(&self) -> Result<()>;
+  }
+  ```
+</ResponseField>
+
+### ProofJson
+
+<ResponseField name="ProofJson" type="struct">
+  JSON representation of a Groth16 proof.
+
+  ```rust
+  #[derive(Serialize, Deserialize)]
+  pub struct ProofJson {
+      pub a: Vec<String>,
+      pub b: Vec<Vec<String>>,
+      pub c: Vec<String>,
+  }
+  ```
+
+  **Format:** Ethereum-compatible JSON with hex-encoded field elements
+</ResponseField>
+
+### VerifyingKeyJson
+
+<ResponseField name="VerifyingKeyJson" type="struct">
+  JSON representation of a Groth16 verifying key.
+
+  ```rust
+  #[derive(Serialize, Deserialize)]
+  pub struct VerifyingKeyJson {
+      pub alpha: Vec<String>,
+      pub beta: Vec<Vec<String>>,
+      pub gamma: Vec<Vec<String>>,
+      pub delta: Vec<Vec<String>>,
+      pub ic: Vec<Vec<String>>,
+  }
+  ```
+</ResponseField>
+
+### PublicInputsJson
+
+<ResponseField name="PublicInputsJson" type="struct">
+  JSON representation of public inputs.
+
+  ```rust
+  #[derive(Serialize, Deserialize)]
+  pub struct PublicInputsJson {
+      pub values: Vec<String>,
+  }
+  ```
+</ResponseField>
+
+### Seal
+
+<ResponseField name="Seal" type="struct">
+  Binary Groth16 seal for efficient verification.
+
+  ```rust
+  pub struct Seal {
+      pub a: G1Affine,
+      pub b: G2Affine,
+      pub c: G1Affine,
+  }
+  ```
+</ResponseField>
+
+### VerifyingKey
+
+<ResponseField name="VerifyingKey" type="struct">
+  Binary Groth16 verifying key.
+
+  ```rust
+  pub struct VerifyingKey {
+      pub alpha: G1Affine,
+      pub beta: G2Affine,
+      pub gamma: G2Affine,
+      pub delta: G2Affine,
+      pub ic: Vec<G1Affine>,
+  }
+  ```
+</ResponseField>
+
+## Verification Functions
+
+### verifying_key
+
+<ResponseField name="verifying_key" type="function">
+  Get the RISC Zero Groth16 verifying key.
+
+  ```rust
+  pub fn verifying_key() -> &'static VerifyingKey
+  ```
+
+  **Returns:** The global RISC Zero Groth16 verifying key
+</ResponseField>
+
+## Proving Functions (with `prove` feature)
+
+### prove::shrink_wrap
+
+<ResponseField name="shrink_wrap" type="function">
+  Convert a STARK receipt to a Groth16 SNARK.
+
+  ```rust
+  #[cfg(feature = "prove")]
+  pub fn shrink_wrap(
+      receipt: &Receipt,
+  ) -> Result<Groth16Receipt>
+  ```
+
+  **Parameters:**
+  - `receipt`: RISC Zero STARK receipt
+
+  **Returns:** Groth16 receipt with compressed proof
+
+  **Requirements:**
+  - Docker must be installed and running
+  - x86_64 architecture
+  - ~16GB RAM
+  - Several minutes of proving time
+</ResponseField>
+
+## Examples
+
+### Verifying a Groth16 Proof
+
+```rust
+use risc0_groth16::{ProofJson, PublicInputsJson, Verifier, VerifyingKeyJson};
+
+fn verify_proof() -> Result<()> {
+    // Load JSON data
+    let vk_json: VerifyingKeyJson = serde_json::from_str(&vk_data)?;
+    let proof_json: ProofJson = serde_json::from_str(&proof_data)?;
+    let inputs_json = PublicInputsJson {
+        values: serde_json::from_str(&inputs_data)?,
+    };
+    
+    // Create verifier and verify
+    let verifier = Verifier::from_json(
+        proof_json,
+        inputs_json,
+        vk_json,
+    )?;
+    
+    verifier.verify()?;
+    println!("Proof verified successfully!");
+    Ok(())
+}
+```
+
+### STARK to SNARK Conversion
+
+```rust
+use risc0_zkvm::{default_prover, ExecutorEnv, ProverOpts, ReceiptKind};
+use risc0_groth16::prove::shrink_wrap;
+
+fn prove_groth16() -> Result<()> {
+    // Generate STARK receipt
+    let env = ExecutorEnv::builder()
+        .write(&input)?
+        .build()?;
+    
+    let prover = default_prover();
+    let stark_receipt = prover.prove(env, elf)?;
+    
+    // Convert to Groth16
+    let groth16_receipt = shrink_wrap(&stark_receipt)?;
+    
+    // Much smaller proof!
+    println!("STARK size: {} bytes", stark_receipt.journal.bytes.len());
+    println!("Groth16 size: {} bytes", groth16_receipt.seal.len());
+    
+    Ok(())
+}
+```
+
+### Direct Groth16 Generation
+
+```rust
+use risc0_zkvm::{default_prover, ExecutorEnv, ProverOpts, ReceiptKind};
+
+fn prove_groth16_directly() -> Result<()> {
+    let env = ExecutorEnv::builder()
+        .write(&input)?
+        .build()?;
+    
+    // Specify Groth16 receipt kind
+    let opts = ProverOpts::groth16();
+    
+    let prover = default_prover();
+    let receipt = prover.prove_with_opts(env, elf, &opts)?;
+    
+    // Receipt is already Groth16
+    println!("Generated Groth16 receipt");
+    Ok(())
+}
+```
+
+### On-Chain Verification (Solidity)
+
+```solidity
+// SPDX-License-Identifier: Apache-2.0
+pragma solidity ^0.8.20;
+
+import {Groth16Verifier} from "risc0-groth16-verifier.sol";
+
+contract MyContract {
+    Groth16Verifier public verifier;
+    
+    function verify(
+        uint256[2] memory a,
+        uint256[2][2] memory b,
+        uint256[2] memory c,
+        uint256[] memory publicInputs
+    ) public view returns (bool) {
+        return verifier.verify(a, b, c, publicInputs);
+    }
+}
+```
+
+## Performance Comparison
+
+| Proof Type | Size | Verification Time | Generation Time |
+|------------|------|-------------------|------------------|
+| STARK | ~200 KB | ~10-50 ms | Seconds |
+| Groth16 | ~1 KB | ~1-2 ms | Minutes |
+
+<Note>
+  Groth16 takes longer to generate but is much smaller and faster to verify.
+</Note>
+
+## Elliptic Curve
+
+The crate uses the BN254 (alt_bn128) elliptic curve:
+
+- **Field:** 254-bit prime field
+- **Pairing-friendly:** Supports efficient pairing operations
+- **EVM-compatible:** Native support in Ethereum via precompiles
+
+## JSON Format
+
+The JSON formats are compatible with Ethereum:
+
+```json
+{
+  "proof": {
+    "a": ["0x...", "0x..."],
+    "b": [["0x...", "0x..."], ["0x...", "0x..."]],
+    "c": ["0x...", "0x..."]
+  },
+  "publicInputs": {
+    "values": ["0x...", "0x..."]
+  }
+}
+```
+
+## Docker Requirements
+
+For STARK-to-SNARK conversion, ensure Docker is configured:
+
+```bash
+# Check Docker installation
+docker --version
+
+# Pull the required image (done automatically)
+# docker pull risc0/groth16-prover:latest
+```
+
+## Installation for Proving
+
+See the [detailed installation guide](https://github.com/risc0/risc0/tree/main/groth16_proof) for setting up the Groth16 prover.
+
+## Links
+
+- [docs.rs](https://docs.rs/risc0-groth16)
+- [GitHub](https://github.com/risc0/risc0/tree/main/risc0/groth16)
+- [Crate](https://crates.io/crates/risc0-groth16)
+- [Groth16 Paper](https://eprint.iacr.org/2016/260)
+- [BN254 Curve](https://hackmd.io/@jpw/bn254)

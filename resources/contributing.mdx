@@ -1,0 +1,401 @@
+---
+title: 'Contributing Guide'
+description: 'How to contribute to RISC Zero and help improve the zkVM'
+---
+
+## Welcome Contributors
+
+Thank you for your interest in contributing to RISC Zero! We welcome contributions from everyone, whether you're fixing a typo, adding documentation, or implementing new features.
+
+<Note>
+If you have questions about contributing or the project in general, please ask in our [Discord channel](https://discord.gg/risczero).
+</Note>
+
+## Quick Start
+
+To set up your development environment and run the test suite, you'll need several dependencies.
+
+### Prerequisites
+
+#### Git Large File Storage
+
+Install [Git LFS](https://docs.github.com/en/repositories/working-with-files/managing-large-files/installing-git-large-file-storage) and initialize it:
+
+```bash
+git lfs install
+git lfs pull
+```
+
+#### Rust
+
+Install Rust using rustup:
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+#### RISC Zero Toolchain
+
+Install the RISC Zero toolchain with rzup:
+
+```bash
+cargo run --bin rzup install rust
+cargo run --bin rzup install cpp
+```
+
+<Tip>
+For development branches, the versions of `r0vm` and `cargo-risczero` must match the source code. Compile and install from source:
+
+```bash
+cargo install --force --path risc0/cargo-risczero
+```
+</Tip>
+
+#### For Stable Versions
+
+If using a stable version branch, install via the standard flow:
+
+```bash
+curl -L https://risczero.com/install | bash
+rzup install
+```
+
+#### Optional: WASM Tools
+
+If testing the `browser-verify` example:
+
+```bash
+cargo xtask install
+cargo xtask gen-receipt
+```
+
+## Development Workflow
+
+### Fork and Branch
+
+1. **Fork the repository** on GitHub
+2. **Clone your fork**:
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/risc0.git
+   cd risc0
+   ```
+3. **Create a feature branch**:
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
+
+<Note>
+Always create a new branch for your work. Do not commit directly to `main`.
+</Note>
+
+### Making Changes
+
+1. **Write your code** following the project's style and conventions
+2. **Add tests** for new functionality
+3. **Update documentation** as needed
+4. **Run the PR checklist** (see below) before submitting
+
+## PR Checklist
+
+Before submitting a pull request, ensure the following:
+
+### 1. Format Code
+
+Run `cargo fmt` on all code:
+
+```bash
+cargo fmt --all
+```
+
+### 2. Run Linter
+
+Run `clippy` to catch common mistakes:
+
+```bash
+RISC0_SKIP_BUILD=1 cargo clippy
+(cd examples && RISC0_SKIP_BUILD=1 cargo clippy)
+```
+
+<Tip>
+`RISC0_SKIP_BUILD=1` speeds up linting by skipping guest builds.
+</Tip>
+
+### 3. License Check
+
+Run the license check script:
+
+```bash
+python3 license-check.py
+```
+
+This ensures all files have proper license headers.
+
+### 4. Run Tests
+
+Run the full test suite:
+
+```bash
+cargo test -F prove -F docker
+(cd examples && cargo test)
+```
+
+<Warning>
+Tests with proving enabled can take significant time and resources. Consider running without `-F prove` for quick iteration, then run full tests before submitting.
+</Warning>
+
+### 5. Update Cargo.lock
+
+If dependencies changed, commit the updated `Cargo.lock`:
+
+```bash
+git add Cargo.lock
+git commit -m "Update Cargo.lock"
+```
+
+### 6. Open Pull Request
+
+Open a PR against the `main` branch with:
+- Clear description of changes
+- Reference to related issues (if applicable)
+- Screenshots or examples (if relevant)
+
+## Contribution Areas
+
+### Code Contributions
+
+<CardGroup cols={2}>
+  <Card title="Bug Fixes" icon="bug">
+    Fix reported issues and improve stability
+  </Card>
+  <Card title="Features" icon="star">
+    Implement new functionality
+  </Card>
+  <Card title="Performance" icon="gauge-high">
+    Optimize execution or proving performance
+  </Card>
+  <Card title="Examples" icon="code">
+    Add new example applications
+  </Card>
+</CardGroup>
+
+### Documentation Contributions
+
+- Fix typos and improve clarity
+- Add missing documentation
+- Create tutorials and guides
+- Update outdated information
+
+<Note>
+Documentation contributions are just as valuable as code contributions!
+</Note>
+
+### Testing Contributions
+
+- Add test coverage for untested code
+- Create regression tests for fixed bugs
+- Improve test infrastructure
+- Add benchmarks
+
+## Coding Standards
+
+### Rust Style
+
+- Follow standard Rust conventions
+- Use `cargo fmt` for formatting
+- Address `clippy` warnings
+- Write idiomatic Rust code
+
+### Commit Messages
+
+Write clear, descriptive commit messages:
+
+```
+Short summary (50 chars or less)
+
+Detailed explanation of what changed and why.
+Reference issues with #123 syntax.
+```
+
+### Documentation
+
+- Add doc comments for public APIs:
+  ```rust
+  /// Brief description
+  ///
+  /// # Arguments
+  /// * `arg` - Description
+  ///
+  /// # Examples
+  /// ```
+  /// // Example usage
+  /// ```
+  pub fn function(arg: Type) { }
+  ```
+
+- Update README.md files when adding features
+- Keep documentation in sync with code changes
+
+## Testing Guidelines
+
+### Unit Tests
+
+Add unit tests for new functionality:
+
+```rust
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_feature() {
+        // Test implementation
+    }
+}
+```
+
+### Integration Tests
+
+Add integration tests in the `tests/` directory for complex functionality.
+
+### Running Specific Tests
+
+```bash
+# Run specific test
+cargo test test_name
+
+# Run tests in specific module
+cargo test module_name
+
+# Run with output
+cargo test -- --nocapture
+```
+
+## Performance Considerations
+
+### Profiling
+
+When optimizing performance:
+
+1. **Measure first**: Use `RISC0_INFO=1` to profile
+2. **Benchmark**: Add benchmarks for critical paths
+3. **Document**: Explain performance improvements in PR
+
+### Benchmarking
+
+Add benchmarks to `benches/`:
+
+```rust
+use criterion::{criterion_group, criterion_main, Criterion};
+
+fn benchmark_function(c: &mut Criterion) {
+    c.bench_function("function_name", |b| b.iter(|| {
+        // Code to benchmark
+    }));
+}
+
+criterion_group!(benches, benchmark_function);
+criterion_main!(benches);
+```
+
+## Debugging
+
+### Common Issues
+
+<AccordionGroup>
+  <Accordion title="Build fails after pulling changes">
+    Try a clean rebuild:
+    ```bash
+    cargo clean
+    cargo build
+    ```
+  </Accordion>
+
+  <Accordion title="Test hangs or fails">
+    Run with debug output:
+    ```bash
+    RUST_LOG=debug cargo test test_name -- --nocapture
+    ```
+  </Accordion>
+
+  <Accordion title="Clippy errors">
+    Some clippy warnings can be allowed in specific contexts:
+    ```rust
+    #[allow(clippy::lint_name)]
+    ```
+    However, prefer fixing the warning when possible.
+  </Accordion>
+</AccordionGroup>
+
+## Getting Help
+
+### Community Resources
+
+<CardGroup cols={2}>
+  <Card title="Discord" icon="discord" href="https://discord.gg/risczero">
+    Ask questions and discuss with the community
+  </Card>
+  <Card title="GitHub Discussions" icon="github" href="https://github.com/risc0/risc0/discussions">
+    Long-form discussions and Q&A
+  </Card>
+  <Card title="GitHub Issues" icon="flag" href="https://github.com/risc0/risc0/issues">
+    Report bugs and request features
+  </Card>
+  <Card title="Documentation" icon="book" href="/api/zkvm">
+    Read the comprehensive documentation
+  </Card>
+</CardGroup>
+
+### Getting Reviews
+
+- Be responsive to review feedback
+- Ask questions if feedback is unclear
+- Keep PRs focused and reasonably sized
+- Be patient - maintainers review in their spare time
+
+## Code of Conduct
+
+We expect all contributors to:
+
+- Be respectful and inclusive
+- Welcome newcomers
+- Accept constructive criticism gracefully
+- Focus on what's best for the community
+- Show empathy towards others
+
+<Note>
+By participating in this project, you agree to abide by our community standards.
+</Note>
+
+## Recognition
+
+Contributors are recognized in:
+- Release notes for significant contributions
+- GitHub contributors page
+- Community shoutouts on Discord
+
+## License
+
+By contributing to RISC Zero, you agree that your contributions will be licensed under the project's license.
+
+<Warning>
+Ensure you have the right to contribute the code and that it doesn't violate any third-party licenses.
+</Warning>
+
+## Next Steps
+
+<Steps>
+  <Step title="Set up your environment">
+    Install all prerequisites and clone the repository
+  </Step>
+  <Step title="Find an issue">
+    Look for issues tagged "good first issue" or "help wanted"
+  </Step>
+  <Step title="Make your contribution">
+    Follow the development workflow and PR checklist
+  </Step>
+  <Step title="Submit your PR">
+    Open a pull request and respond to feedback
+  </Step>
+</Steps>
+
+Thank you for contributing to RISC Zero!

@@ -1,0 +1,588 @@
+---
+title: bonsai-sdk
+description: SDK for the Bonsai remote proving service
+---
+
+# bonsai-sdk
+
+The `bonsai-sdk` crate provides a Rust SDK for interacting with Bonsai, RISC Zero's remote proving service. It supports both blocking and async (non-blocking) APIs.
+
+## Installation
+
+```toml
+[dependencies]
+bonsai-sdk = "1.4.3"
+```
+
+## Overview
+
+Bonsai is a remote proving service that generates RISC Zero proofs in the cloud. This SDK provides a simple interface to upload programs, submit proving requests, and retrieve results.
+
+<Note>
+  You need a Bonsai API key to use this service. Sign up at [bonsai.xyz](https://bonsai.xyz)
+</Note>
+
+## Feature Flags
+
+<ParamField path="non_blocking" type="feature">
+  Enables async/await API using Tokio.
+  - **Default:** Blocking API
+</ParamField>
+
+## Modules
+
+### blocking
+
+<ResponseField name="blocking" type="module">
+  Synchronous/blocking API (default).
+
+  ```rust
+  use bonsai_sdk::blocking::{Client, SessionId};
+  ```
+</ResponseField>
+
+### non_blocking
+
+<ResponseField name="non_blocking" type="module">
+  Asynchronous/non-blocking API (requires `non_blocking` feature).
+
+  ```rust
+  use bonsai_sdk::non_blocking::{Client, SessionId};
+  ```
+</ResponseField>
+
+## Client
+
+<ResponseField name="Client" type="struct">
+  Main client for interacting with Bonsai.
+
+  ```rust
+  pub struct Client {
+      url: String,
+      client: HttpClient,
+  }
+  ```
+</ResponseField>
+
+### Construction
+
+<ResponseField name="Client::from_env" type="method">
+  Create a client from environment variables.
+
+  ```rust
+  pub fn from_env(risc0_version: &str) -> Result<Self, SdkErr>
+  ```
+
+  **Environment Variables:**
+  - `BONSAI_API_URL`: Bonsai API endpoint
+  - `BONSAI_API_KEY`: Your API key
+  - `BONSAI_TIMEOUT_MS`: Request timeout (optional, default: 30000)
+  - `RISC0_RELEASE_CHANNEL`: Release channel (optional)
+
+  **Example:**
+  ```rust
+  let client = Client::from_env(risc0_zkvm::VERSION)?;
+  ```
+</ResponseField>
+
+<ResponseField name="Client::from_parts" type="method">
+  Create a client with explicit parameters.
+
+  ```rust
+  pub fn from_parts(
+      url: String,
+      key: String,
+      risc0_version: &str
+  ) -> Result<Self, SdkErr>
+  ```
+
+  **Example:**
+  ```rust
+  let client = Client::from_parts(
+      "https://api.bonsai.xyz".to_string(),
+      api_key.to_string(),
+      risc0_zkvm::VERSION,
+  )?;
+  ```
+</ResponseField>
+
+## Image Management
+
+<ResponseField name="upload_img" type="method">
+  Upload a guest program image.
+
+  ```rust
+  pub async fn upload_img(
+      &self,
+      image_id: &str,
+      buf: Vec<u8>
+  ) -> Result<bool, SdkErr>
+  ```
+
+  **Parameters:**
+  - `image_id`: Hex-encoded image ID
+  - `buf`: ELF binary or encoded MemoryImage
+
+  **Returns:** `true` if image already existed, `false` if newly uploaded
+
+  **Example:**
+  ```rust
+  let image_id = hex::encode(compute_image_id(ELF)?).to_string();
+  client.upload_img(&image_id, ELF.to_vec())?;
+  ```
+</ResponseField>
+
+<ResponseField name="upload_img_file" type="method">
+  Upload a guest program from a file.
+
+  ```rust
+  pub async fn upload_img_file(
+      &self,
+      image_id: &str,
+      path: &Path
+  ) -> Result<bool, SdkErr>
+  ```
+</ResponseField>
+
+<ResponseField name="has_img" type="method">
+  Check if an image exists.
+
+  ```rust
+  pub async fn has_img(&self, image_id: &str) -> Result<bool, SdkErr>
+  ```
+</ResponseField>
+
+<ResponseField name="image_delete" type="method">
+  Delete an image.
+
+  ```rust
+  pub async fn image_delete(&self, image_id: &str) -> Result<(), SdkErr>
+  ```
+</ResponseField>
+
+## Input Management
+
+<ResponseField name="upload_input" type="method">
+  Upload input data for a proving session.
+
+  ```rust
+  pub async fn upload_input(&self, buf: Vec<u8>) -> Result<String, SdkErr>
+  ```
+
+  **Returns:** UUID for the uploaded input
+
+  **Example:**
+  ```rust
+  let input_data = to_vec(&input)?;
+  let input_data = bytemuck::cast_slice(&input_data).to_vec();
+  let input_id = client.upload_input(input_data)?;
+  ```
+</ResponseField>
+
+<ResponseField name="upload_input_file" type="method">
+  Upload input from a file.
+
+  ```rust
+  pub async fn upload_input_file(&self, path: &Path) -> Result<String, SdkErr>
+  ```
+</ResponseField>
+
+<ResponseField name="input_delete" type="method">
+  Delete uploaded input.
+
+  ```rust
+  pub async fn input_delete(&self, input_uuid: &str) -> Result<(), SdkErr>
+  ```
+</ResponseField>
+
+## Session Management
+
+### Creating Sessions
+
+<ResponseField name="create_session" type="method">
+  Create a new proving session.
+
+  ```rust
+  pub async fn create_session(
+      &self,
+      img_id: String,
+      input_id: String,
+      assumptions: Vec<String>,
+      execute_only: bool,
+  ) -> Result<SessionId, SdkErr>
+  ```
+
+  **Parameters:**
+  - `img_id`: Image ID from `upload_img`
+  - `input_id`: Input ID from `upload_input`
+  - `assumptions`: List of assumption receipt UUIDs
+  - `execute_only`: If true, only execute without proving
+
+  **Example:**
+  ```rust
+  let session = client.create_session(
+      image_id,
+      input_id,
+      vec![],
+      false,
+  )?;
+  ```
+</ResponseField>
+
+<ResponseField name="create_session_with_limit" type="method">
+  Create a session with custom cycle limit.
+
+  ```rust
+  pub async fn create_session_with_limit(
+      &self,
+      img_id: String,
+      input_id: String,
+      assumptions: Vec<String>,
+      execute_only: bool,
+      exec_cycle_limit: Option<u64>,
+  ) -> Result<SessionId, SdkErr>
+  ```
+</ResponseField>
+
+### SessionId
+
+<ResponseField name="SessionId" type="struct">
+  Represents a proving session.
+
+  ```rust
+  pub struct SessionId {
+      pub uuid: String,
+  }
+  ```
+</ResponseField>
+
+<ResponseField name="SessionId::status" type="method">
+  Check session status.
+
+  ```rust
+  pub async fn status(
+      &self,
+      client: &Client
+  ) -> Result<SessionStatusRes, SdkErr>
+  ```
+
+  **Example:**
+  ```rust
+  let status = session.status(&client)?;
+  match status.status.as_str() {
+      "RUNNING" => println!("Still running..."),
+      "SUCCEEDED" => println!("Proof complete!"),
+      "FAILED" => println!("Failed: {}", status.error_msg.unwrap()),
+      _ => {}
+  }
+  ```
+</ResponseField>
+
+<ResponseField name="SessionId::logs" type="method">
+  Fetch execution logs.
+
+  ```rust
+  pub async fn logs(&self, client: &Client) -> Result<String, SdkErr>
+  ```
+</ResponseField>
+
+<ResponseField name="SessionId::stop" type="method">
+  Stop a running session.
+
+  ```rust
+  pub async fn stop(&self, client: &Client) -> Result<(), SdkErr>
+  ```
+</ResponseField>
+
+<ResponseField name="SessionId::exec_only_journal" type="method">
+  Get journal from execute-only session.
+
+  ```rust
+  pub async fn exec_only_journal(
+      &self,
+      client: &Client
+  ) -> Result<Vec<u8>, SdkErr>
+  ```
+</ResponseField>
+
+### SessionStatusRes
+
+<ResponseField name="SessionStatusRes" type="struct">
+  Session status response.
+
+  ```rust
+  pub struct SessionStatusRes {
+      pub status: String,          // RUNNING | SUCCEEDED | FAILED | TIMED_OUT | ABORTED
+      pub receipt_url: Option<String>,
+      pub error_msg: Option<String>,
+      pub state: Option<String>,   // Current proving stage
+      pub elapsed_time: Option<f64>,
+      pub stats: Option<SessionStats>,
+  }
+  ```
+</ResponseField>
+
+## Receipt Management
+
+<ResponseField name="receipt_download" type="method">
+  Download a completed receipt.
+
+  ```rust
+  pub async fn receipt_download(
+      &self,
+      session_id: &SessionId
+  ) -> Result<Vec<u8>, SdkErr>
+  ```
+
+  **Example:**
+  ```rust
+  let receipt_buf = client.receipt_download(&session)?;
+  let receipt: Receipt = bincode::deserialize(&receipt_buf)?;
+  ```
+</ResponseField>
+
+<ResponseField name="upload_receipt" type="method">
+  Upload a receipt (for assumptions).
+
+  ```rust
+  pub async fn upload_receipt(&self, buf: Vec<u8>) -> Result<String, SdkErr>
+  ```
+</ResponseField>
+
+<ResponseField name="download" type="method">
+  Download data from a URL.
+
+  ```rust
+  pub async fn download(&self, url: &str) -> Result<Vec<u8>, SdkErr>
+  ```
+</ResponseField>
+
+## SNARK Support
+
+<ResponseField name="create_snark" type="method">
+  Create a Groth16 SNARK from a STARK session.
+
+  ```rust
+  pub async fn create_snark(
+      &self,
+      session_id: String
+  ) -> Result<SnarkId, SdkErr>
+  ```
+
+  **Example:**
+  ```rust
+  let snark_session = client.create_snark(session.uuid)?;
+  ```
+</ResponseField>
+
+<ResponseField name="SnarkId" type="struct">
+  Represents a SNARK proving session.
+
+  ```rust
+  pub struct SnarkId {
+      pub uuid: String,
+  }
+  ```
+</ResponseField>
+
+<ResponseField name="SnarkId::status" type="method">
+  Check SNARK session status.
+
+  ```rust
+  pub async fn status(
+      &self,
+      client: &Client
+  ) -> Result<SnarkStatusRes, SdkErr>
+  ```
+</ResponseField>
+
+## Quota Management
+
+<ResponseField name="quotas" type="method">
+  Get current user quotas and cycle budget.
+
+  ```rust
+  pub async fn quotas(&self) -> Result<Quotas, SdkErr>
+  ```
+
+  **Example:**
+  ```rust
+  let quotas = client.quotas()?;
+  println!("Cycle budget: {}", quotas.cycle_budget);
+  println!("Concurrent proofs: {}", quotas.concurrent_proofs);
+  ```
+</ResponseField>
+
+<ResponseField name="version" type="method">
+  Get supported Bonsai component versions.
+
+  ```rust
+  pub async fn version(&self) -> Result<VersionInfo, SdkErr>
+  ```
+</ResponseField>
+
+## Error Handling
+
+<ResponseField name="SdkErr" type="enum">
+  SDK error types.
+
+  ```rust
+  pub enum SdkErr {
+      InternalServerErr(String),
+      HttpErr(reqwest::Error),
+      HttpHeaderErr(header::InvalidHeaderValue),
+      MissingApiKey,
+      MissingApiUrl,
+      FileNotFound(std::io::Error),
+      ReceiptNotFound,
+  }
+  ```
+</ResponseField>
+
+## Examples
+
+### Basic Proving Workflow
+
+```rust
+use bonsai_sdk::blocking::Client;
+use risc0_zkvm::{compute_image_id, serde::to_vec, Receipt};
+
+fn prove_on_bonsai() -> Result<()> {
+    // Create client
+    let client = Client::from_env(risc0_zkvm::VERSION)?;
+    
+    // Upload image
+    let image_id = hex::encode(compute_image_id(METHOD_ELF)?);
+    client.upload_img(&image_id, METHOD_ELF.to_vec())?;
+    
+    // Upload input
+    let input_data = to_vec(&input)?;
+    let input_data = bytemuck::cast_slice(&input_data).to_vec();
+    let input_id = client.upload_input(input_data)?;
+    
+    // Start session
+    let session = client.create_session(
+        image_id,
+        input_id,
+        vec![],
+        false,
+    )?;
+    
+    // Poll for completion
+    loop {
+        let status = session.status(&client)?;
+        
+        match status.status.as_str() {
+            "RUNNING" => {
+                println!("Status: {}", status.state.unwrap_or_default());
+                std::thread::sleep(Duration::from_secs(15));
+            }
+            "SUCCEEDED" => {
+                let receipt_buf = client.download(&status.receipt_url.unwrap())?;
+                let receipt: Receipt = bincode::deserialize(&receipt_buf)?;
+                receipt.verify(METHOD_ID)?;
+                break;
+            }
+            _ => {
+                eprintln!("Error: {}", status.error_msg.unwrap_or_default());
+                return Err(anyhow!("Proving failed"));
+            }
+        }
+    }
+    
+    Ok(())
+}
+```
+
+### Async/Await (Non-Blocking)
+
+```rust
+use bonsai_sdk::non_blocking::Client;
+
+#[tokio::main]
+async fn prove_async() -> Result<()> {
+    let client = Client::from_env(risc0_zkvm::VERSION)?;
+    
+    let image_id = hex::encode(compute_image_id(ELF)?);
+    client.upload_img(&image_id, ELF.to_vec()).await?;
+    
+    let input_id = client.upload_input(input_data).await?;
+    
+    let session = client.create_session(
+        image_id,
+        input_id,
+        vec![],
+        false,
+    ).await?;
+    
+    // Poll asynchronously
+    loop {
+        let status = session.status(&client).await?;
+        if status.status == "SUCCEEDED" {
+            let receipt_buf = client.download(
+                &status.receipt_url.unwrap()
+            ).await?;
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(15)).await;
+    }
+    
+    Ok(())
+}
+```
+
+### STARK to SNARK
+
+```rust
+use bonsai_sdk::blocking::Client;
+use std::time::Duration;
+
+fn stark_to_snark(stark_session_uuid: String) -> Result<()> {
+    let client = Client::from_env(risc0_zkvm::VERSION)?;
+    
+    // Request SNARK conversion
+    let snark_session = client.create_snark(stark_session_uuid)?;
+    
+    // Poll for completion
+    loop {
+        let status = snark_session.status(&client)?;
+        
+        match status.status.as_str() {
+            "RUNNING" => {
+                println!("Converting to SNARK...");
+                std::thread::sleep(Duration::from_secs(15));
+            }
+            "SUCCEEDED" => {
+                let snark_buf = client.download(&status.output.unwrap())?;
+                let snark_receipt: Receipt = bincode::deserialize(&snark_buf)?;
+                println!("SNARK proof complete!");
+                break;
+            }
+            _ => {
+                return Err(anyhow!("SNARK conversion failed: {}",
+                    status.error_msg.unwrap_or_default()));
+            }
+        }
+    }
+    
+    Ok(())
+}
+```
+
+## Environment Setup
+
+```bash
+export BONSAI_API_URL="https://api.bonsai.xyz"
+export BONSAI_API_KEY="your_api_key_here"
+
+# Optional settings
+export BONSAI_TIMEOUT_MS="60000"  # 60 seconds
+export RISC0_RELEASE_CHANNEL="stable"
+```
+
+## Links
+
+- [docs.rs](https://docs.rs/bonsai-sdk)
+- [GitHub](https://github.com/risc0/risc0/tree/main/bonsai/sdk)
+- [Crate](https://crates.io/crates/bonsai-sdk)
+- [Bonsai Website](https://bonsai.xyz)

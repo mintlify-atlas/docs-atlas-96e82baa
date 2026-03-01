@@ -1,0 +1,192 @@
+---
+title: Local Proving
+description: Generate RISC Zero proofs locally using your own hardware with CPU, NVIDIA GPU, or Apple Metal acceleration
+---
+
+RISC Zero offers a fully [open-source](https://risczero.com/news/open-source) prover that runs on your local machine. You can generate proofs using your own hardware without relying on external services, which is especially important when working with private data.
+
+## When to Use Local Proving
+
+For most use cases, we recommend remote proving using [Boundless](/proving/remote-proving). However, local proving is essential when:
+
+- **Working with private data**: Whoever generates the proofs can see all information involved. With local proof generation, your private data never leaves your machine.
+- **Development and testing**: Quickly iterate on your zkVM applications without network latency.
+- **Custom infrastructure**: You need full control over the proving environment.
+
+## Supported Hardware
+
+RISC Zero's proving system supports multiple hardware targets for optimal performance.
+
+<Warning>
+The Groth16 prover currently **only** works on x86 architecture. Apple Silicon is currently unsupported, even via Docker. See issues [#1520](https://github.com/risc0/risc0/issues/1520) and [#1749](https://github.com/risc0/risc0/issues/1749) for more information.
+</Warning>
+
+<Note>
+When memory is constrained (less than 10 GB available), you may need to adjust the [segment size limit](https://docs.rs/risc0-zkvm/latest/risc0_zkvm/struct.ExecutorEnvBuilder.html#method.segment_limit_po2).
+</Note>
+
+### CPU Proving
+
+RISC Zero proving runs on nearly any modern CPU (x86 or ARM). This is the easiest to set up and most portable option, though it may not provide the highest performance.
+
+```rust
+use risc0_zkvm::{default_prover, ExecutorEnv, ProverOpts};
+use methods::METHOD_ELF;
+
+fn main() {
+    let env = ExecutorEnv::builder()
+        .write(&input_data).unwrap()
+        .build().unwrap();
+    
+    // Uses CPU proving by default
+    let receipt = default_prover()
+        .prove(env, METHOD_ELF)
+        .unwrap()
+        .receipt;
+}
+```
+
+### NVIDIA GPU Proving
+
+RISC Zero is highly optimized for NVIDIA GPUs using the CUDA framework. This provides significant performance improvements over CPU proving.
+
+<Steps>
+
+### Install CUDA Dependencies
+
+On Ubuntu, install the necessary CUDA dependencies:
+
+```bash
+# Install driver install tool
+sudo apt install ubuntu-drivers-common
+
+# Install NVIDIA drivers
+sudo ubuntu-drivers install
+
+# Install build tools
+sudo apt install build-essential libssl-dev -y
+
+# Install CUDA toolkit
+sudo apt install cuda-toolkit -y
+```
+
+### Configure Environment
+
+Set up your shell environment for CUDA:
+
+```bash
+echo 'export PATH=/usr/local/cuda/bin:$PATH' >> ~/.bashrc
+echo 'export LD_LIBRARY_PATH=/usr/local/cuda/lib64:$LD_LIBRARY_PATH' >> ~/.bashrc
+source ~/.bashrc
+```
+
+### Build with CUDA Support
+
+Compile your zkVM application with the `cuda` feature flag:
+
+```bash
+# Build with CUDA acceleration
+RUSTFLAGS="-C target-cpu=native" cargo run -F cuda --release
+```
+
+<Note>
+Building the GPU kernels may take several minutes on first run due to JIT compilation. Subsequent runs will be faster.
+</Note>
+
+</Steps>
+
+### Apple Metal Proving
+
+On macOS with Apple Silicon (M-series processors), RISC Zero automatically uses the integrated [Metal](https://developer.apple.com/metal) compute cores for acceleration.
+
+**No additional configuration is required** - Metal support is automatically detected and enabled on compatible hardware.
+
+```rust
+// On Apple Silicon Macs, this automatically uses Metal acceleration
+let receipt = default_prover()
+    .prove(env, METHOD_ELF)
+    .unwrap()
+    .receipt;
+```
+
+## Basic Proving Example
+
+Here's a complete example showing local proof generation:
+
+```rust
+use risc0_zkvm::{default_prover, ExecutorEnv, ProverOpts};
+use methods::{METHOD_ELF, METHOD_ID};
+
+fn main() {
+    // Prepare input data for the guest program
+    let input: u32 = 42;
+    
+    // Build the executor environment
+    let env = ExecutorEnv::builder()
+        .write(&input).unwrap()
+        .build().unwrap();
+    
+    // Generate proof using local prover
+    let prove_info = default_prover()
+        .prove(env, METHOD_ELF)
+        .expect("Failed to prove");
+    
+    // Verify the receipt
+    prove_info.receipt
+        .verify(METHOD_ID)
+        .expect("Verification failed");
+    
+    println!("Proof generated and verified successfully!");
+}
+```
+
+## Choosing Receipt Types
+
+Local proving supports different receipt types depending on your needs:
+
+<CodeGroup>
+
+```rust Composite (Fast)
+let opts = ProverOpts::composite();
+let receipt = default_prover()
+    .prove_with_opts(env, METHOD_ELF, &opts)
+    .unwrap()
+    .receipt;
+```
+
+```rust Succinct (Constant Size)
+let opts = ProverOpts::succinct();
+let receipt = default_prover()
+    .prove_with_opts(env, METHOD_ELF, &opts)
+    .unwrap()
+    .receipt;
+```
+
+```rust Groth16 (Blockchain)
+let opts = ProverOpts::groth16();
+let receipt = default_prover()
+    .prove_with_opts(env, METHOD_ELF, &opts)
+    .unwrap()
+    .receipt;
+```
+
+</CodeGroup>
+
+See [Groth16 SNARK Generation](/proving/groth16) for more details on generating blockchain-ready proofs.
+
+## Performance Considerations
+
+- **GPU vs CPU**: GPU proving can be 10-100x faster than CPU proving, depending on the workload
+- **Memory**: Ensure sufficient RAM for large computations (minimum 8GB recommended, 16GB+ for complex proofs)
+- **Segment Size**: Adjust the segment limit if you encounter memory constraints
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Remote Proving" icon="cloud" href="/proving/remote-proving">
+    Learn about Boundless for scalable remote proving
+  </Card>
+  <Card title="Proof Composition" icon="layer-group" href="/proving/proof-composition">
+    Compose multiple proofs together efficiently
+  </Card>
+</CardGroup>
